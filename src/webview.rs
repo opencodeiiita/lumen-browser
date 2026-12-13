@@ -335,7 +335,7 @@ pub(super) fn build_view(
                     }
                 }
                 if app.active_id == Some(id) {
-                    app.status.set_text("Loadingâ€¦");
+                    app.status.set_text("Loading…");
                 }
                 drop(app);
                 update_loading_overlay(&app_for_page);

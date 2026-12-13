@@ -23,7 +23,7 @@ pub(super) fn run() -> wry::Result<()> {
         .with_decorations(false)
         .with_transparent(true)
         .with_title(if std::env::var_os("LUMEN_PRIVATE").is_some() {
-            "Lumen Browser - Private"
+            "Lumen Browser — Private"
         } else {
             "Lumen Browser"
         })
@@ -191,7 +191,7 @@ pub(super) fn run() -> wry::Result<()> {
     };
     let privacy_button = gtk::Button::with_label("Privacy");
     navigation.pack_start(&privacy_button, false, false, 0);
-    let menu_button = gtk::Button::with_label("â˜°");
+    let menu_button = gtk::Button::with_label("☰");
     menu_button.set_tooltip_text(Some("Main menu"));
     navigation.pack_start(&menu_button, false, false, 0);
     if std::env::var_os("LUMEN_PRIVATE").is_some() {
