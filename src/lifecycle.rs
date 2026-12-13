@@ -23,7 +23,7 @@ pub(super) fn run() -> wry::Result<()> {
         .with_decorations(false)
         .with_transparent(true)
         .with_title(if std::env::var_os("LUMEN_PRIVATE").is_some() {
-            "Lumen Browser — Private"
+            "Lumen Browser - Private"
         } else {
             "Lumen Browser"
         })
@@ -85,6 +85,13 @@ pub(super) fn run() -> wry::Result<()> {
     let mut data = load_data().unwrap_or_else(|| {
         PersistentData::from_session(SessionState::new(default_start_url.clone()))
     });
+
+    let is_private = std::env::var_os("LUMEN_PRIVATE").is_some();
+    if is_private {
+        data.session = SessionState::new(lumen_browser::HOME_PAGE_URL);
+        data.history.clear();
+        data.recently_closed.clear();
+    }
     if cli_url.is_none() && !data.preferences.restore_tabs {
         data.session = SessionState::new(lumen_browser::HOME_PAGE_URL);
     }
@@ -133,7 +140,7 @@ pub(super) fn run() -> wry::Result<()> {
         named_sessions: data.named_sessions,
         site_permissions: data.site_permissions,
         search_provider: data.search_provider,
-        private_mode: std::env::var_os("LUMEN_PRIVATE").is_some(),
+        private_mode: is_private,
         protection_enabled: true,
         protection_exceptions: Vec::new(),
         preferences: data.preferences,
@@ -184,7 +191,7 @@ pub(super) fn run() -> wry::Result<()> {
     };
     let privacy_button = gtk::Button::with_label("Privacy");
     navigation.pack_start(&privacy_button, false, false, 0);
-    let menu_button = gtk::Button::with_label("☰");
+    let menu_button = gtk::Button::with_label("â˜°");
     menu_button.set_tooltip_text(Some("Main menu"));
     navigation.pack_start(&menu_button, false, false, 0);
     if std::env::var_os("LUMEN_PRIVATE").is_some() {

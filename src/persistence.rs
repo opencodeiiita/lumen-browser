@@ -1,6 +1,9 @@
 use super::*;
 
 pub(super) fn persist_session(browser: &Browser) {
+    if browser.private_mode {
+        return;
+    }
     let path = data_path();
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);

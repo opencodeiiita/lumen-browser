@@ -335,7 +335,7 @@ pub(super) fn build_view(
                     }
                 }
                 if app.active_id == Some(id) {
-                    app.status.set_text("Loading…");
+                    app.status.set_text("Loadingâ€¦");
                 }
                 drop(app);
                 update_loading_overlay(&app_for_page);
@@ -384,7 +384,7 @@ pub(super) fn build_view(
                     .find(|tab| tab.id == id)
                     .map(|tab| tab.state.title.clone())
                     .unwrap_or_else(|| loaded_url.clone());
-                if !loaded_url.starts_with("lumen://")
+                if !app.private_mode && !loaded_url.starts_with("lumen://")
                     && app
                         .history
                         .last()

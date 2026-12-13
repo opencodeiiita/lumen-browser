@@ -28,6 +28,37 @@ fn address_bar_distinguishes_urls_domains_searches_and_unsupported_schemes() {
 }
 
 #[test]
+fn search_provider_validation_and_query_encoding_are_consistent() {
+    for valid in [
+        "https://kagi.com/search?q={query}",
+        "http://custom-search.example/search?q={query}",
+        "http://localhost:8080/search?q={query}",
+    ] {
+        assert_eq!(lumen_browser::effective_search_provider(valid), valid);
+        assert_eq!(
+            lumen_browser::normalize_address("C++ (20)! 'a*b'", valid).unwrap(),
+            valid.replace("{query}", "C%2B%2B+%2820%29%21+%27a%2Ab%27")
+        );
+    }
+
+    for invalid in [
+        "https://example.com/search?q=",
+        "javascript:alert('{query}')",
+        "data:text/html,{query}",
+        "file:///search?q={query}",
+    ] {
+        assert_eq!(
+            lumen_browser::effective_search_provider(invalid),
+            lumen_browser::DEFAULT_SEARCH_PROVIDER
+        );
+        assert_eq!(
+            lumen_browser::normalize_address("C++ (20)! 'a*b'", invalid).unwrap(),
+            "https://duckduckgo.com/?q=C%2B%2B+%2820%29%21+%27a%2Ab%27"
+        );
+    }
+}
+
+#[test]
 fn profile_data_round_trip_preserves_bookmarks_and_history() {
     let mut data = PersistentData::from_session(SessionState::new("https://example.com"));
     data.preferences.default_zoom = 1.25;

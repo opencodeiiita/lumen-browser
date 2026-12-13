@@ -8,7 +8,9 @@ mod preferences;
 mod profile;
 mod session;
 
-pub use address::normalize_address;
+pub use address::{
+    build_search_url, effective_search_provider, encode_search_query, normalize_address,
+};
 pub use downloads::incomplete_download_error;
 pub use preferences::Preferences;
 pub use profile::{
