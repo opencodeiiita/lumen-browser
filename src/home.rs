@@ -80,6 +80,106 @@ fn display_host(url: &str) -> &str {
         .unwrap_or(url)
 }
 
+fn render_favorite_tile(title: &str, url: &str) -> String {
+    let host = display_host(url);
+    let initial = title
+        .chars()
+        .next()
+        .map(|c| c.to_ascii_uppercase().to_string())
+        .unwrap_or_else(|| "L".into());
+    let icon_html = if url.starts_with("https://") || url.starts_with("http://") {
+        let scheme = if url.starts_with("https://") {
+            "https"
+        } else {
+            "http"
+        };
+        let favicon_url = format!("{scheme}://{host}/favicon.ico");
+        format!(
+            r#"<span class="fav-icon-wrap"><img class="fav-favicon" src="{favicon_url}" alt="" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" /><span class="fav-icon fav-fallback" style="display:none">{initial}</span></span>"#,
+            favicon_url = escape_html(&favicon_url),
+            initial = escape_html(&initial),
+        )
+    } else {
+        format!(
+            r#"<span class="fav-icon-wrap"><span class="fav-icon">{initial}</span></span>"#,
+            initial = escape_html(&initial),
+        )
+    };
+    format!(
+        r#"<a class="fav-tile" href="{href}">{icon_html}<span class="fav-text"><strong>{title}</strong><small>{host}</small></span></a>"#,
+        href = escape_html(url),
+        icon_html = icon_html,
+        title = escape_html(title),
+        host = escape_html(host),
+    )
+}
+
+fn render_favorites_content(
+    bookmarks: &[Bookmark],
+    provider: &str,
+    engine_name: &str,
+    grid_class: &str,
+) -> (bool, String) {
+    let mut saved_links = Vec::<(String, String)>::new();
+    for bm in bookmarks.iter().take(8) {
+        if bm.url.starts_with("https://")
+            || bm.url.starts_with("http://")
+            || bm.url.starts_with("file://")
+        {
+            let label = if bm.title.trim().is_empty() {
+                bm.url.clone()
+            } else {
+                bm.title.clone()
+            };
+            saved_links.push((label, bm.url.clone()));
+        }
+    }
+    let has_saved = !saved_links.is_empty();
+    if has_saved {
+        let tiles = saved_links
+            .into_iter()
+            .map(|(title, url)| render_favorite_tile(&title, &url))
+            .collect::<Vec<_>>()
+            .join("\n          ");
+        return (
+            true,
+            format!(
+                r#"<div class="{grid_class}">
+          {tiles}
+        </div>"#
+            ),
+        );
+    }
+
+    let suggested = [
+        (engine_name.to_string(), search_home_url(provider)),
+        ("GitHub".to_string(), "https://github.com/".to_string()),
+        ("Docs.rs".to_string(), "https://docs.rs/".to_string()),
+        (
+            "Wikipedia".to_string(),
+            "https://www.wikipedia.org/".to_string(),
+        ),
+    ];
+    let suggested_tiles = suggested
+        .into_iter()
+        .map(|(title, url)| render_favorite_tile(&title, &url))
+        .collect::<Vec<_>>()
+        .join("\n          ");
+
+    (
+        false,
+        format!(
+            r#"<div class="fav-empty">No saved bookmarks yet — press <kbd>Ctrl+D</kbd> on any page to pin it here.</div>
+        <div class="section-head section-head--sub">
+          <h3>Suggested</h3>
+        </div>
+        <div class="{grid_class}">
+          {suggested_tiles}
+        </div>"#
+        ),
+    )
+}
+
 pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     let (
         theme,
@@ -135,55 +235,14 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     let has_wallpaper = wallpaper_url.is_some();
 
     let (inline_favorites_html, dock_favorites_html) = if favorites_mode != "off" {
-        let mut links = Vec::<(String, String)>::new();
-        for bm in bookmarks.iter().take(8) {
-            if bm.url.starts_with("https://")
-                || bm.url.starts_with("http://")
-                || bm.url.starts_with("file://")
-            {
-                let label = if bm.title.trim().is_empty() {
-                    bm.url.clone()
-                } else {
-                    bm.title.clone()
-                };
-                links.push((label, bm.url.clone()));
-            }
-        }
-        let has_saved = !links.is_empty();
-        if !has_saved {
-            links.push((engine_name.to_string(), search_home_url(&provider)));
-            links.push(("GitHub".to_string(), "https://github.com/".to_string()));
-            links.push(("Docs.rs".to_string(), "https://docs.rs/".to_string()));
-            links.push((
-                "Wikipedia".to_string(),
-                "https://www.wikipedia.org/".to_string(),
-            ));
-        }
-        let tiles = links
-            .into_iter()
-            .map(|(title, url)| {
-                let host = display_host(&url);
-                let initial = title
-                    .chars()
-                    .next()
-                    .map(|c| c.to_ascii_uppercase().to_string())
-                    .unwrap_or_else(|| "L".into());
-                format!(
-                    r#"<a class="fav-tile" href="{href}"><span class="fav-icon">{initial}</span><span class="fav-text"><strong>{title}</strong><small>{host}</small></span></a>"#,
-                    href = escape_html(&url),
-                    initial = escape_html(&initial),
-                    title = escape_html(&title),
-                    host = escape_html(host),
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n          ");
-        let hint = if has_saved {
-            ""
-        } else {
-            r#"<span class="section-hint">Ctrl+D to save</span>"#
-        };
         if favorites_mode == "always" {
+            let (has_saved, body) =
+                render_favorites_content(&bookmarks, &provider, engine_name, "fav-grid");
+            let hint = if has_saved {
+                ""
+            } else {
+                r#"<span class="section-hint">Ctrl+D to save</span>"#
+            };
             (
                 format!(
                     r#"<section class="home-section" aria-label="Favourites">
@@ -191,14 +250,19 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
           <h2>Favourites</h2>
           {hint}
         </div>
-        <div class="fav-grid">
-          {tiles}
-        </div>
+        {body}
       </section>"#
                 ),
                 String::new(),
             )
         } else {
+            let (has_saved, body) =
+                render_favorites_content(&bookmarks, &provider, engine_name, "dock-fav-grid");
+            let hint = if has_saved {
+                ""
+            } else {
+                r#"<span class="section-hint">Ctrl+D to save</span>"#
+            };
             (
                 String::new(),
                 format!(
@@ -209,9 +273,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
           <h2>Favourites</h2>
           {hint}
         </div>
-        <div class="dock-fav-grid">
-          {tiles}
-        </div>
+        {body}
       </div>
     </div>
     <button type="button" class="dock-pill">
@@ -388,6 +450,14 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     --muted: #c4c0b7;
     --scrim: linear-gradient(180deg, rgba(8, 10, 14, 0.34) 0%, rgba(8, 10, 14, 0.48) 55%, rgba(8, 10, 14, 0.68) 100%);
   }}
+  .has-wallpaper .search-form,
+  .has-wallpaper .fav-tile,
+  .has-wallpaper .fav-empty,
+  .has-wallpaper .glass-list,
+  .has-wallpaper .dock-panel,
+  .has-wallpaper .dock-pill {{
+    backdrop-filter: blur(12px);
+  }}
   * {{ box-sizing: border-box; }}
   html, body {{
     margin: 0;
@@ -468,7 +538,8 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 0 8px;
+    height: 34px;
+    padding: 0 10px;
     border-radius: 8px;
     background: var(--glass-hover);
     border: 1px solid var(--hairline);
@@ -552,6 +623,48 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   .fav-tile:hover {{
     background: var(--glass-hover);
     border-color: var(--ring);
+  }}
+  .section-head--sub {{
+    margin-top: 4px;
+  }}
+  .section-head--sub h3 {{
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }}
+  .fav-empty {{
+    padding: 12px 16px;
+    background: var(--glass);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+  }}
+  .fav-empty kbd {{
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--hairline);
+    background: var(--glass-hover);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 11px;
+  }}
+  .fav-icon-wrap {{
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+  }}
+  .fav-favicon {{
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    object-fit: contain;
   }}
   .fav-icon {{
     display: grid;
@@ -816,10 +929,70 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::escape_html;
+    use super::{
+        display_host, escape_html, home_wallpaper_path, render_favorite_tile,
+        render_favorites_content,
+    };
+    use crate::Bookmark;
 
     #[test]
     fn html_text_and_attribute_values_keep_existing_escaping() {
         assert_eq!(escape_html("<&\"'>"), "&lt;&amp;&quot;&#39;&gt;");
+    }
+
+    #[test]
+    fn display_host_strips_scheme_and_path() {
+        assert_eq!(display_host("https://github.com/opencodeiiita"), "github.com");
+        assert_eq!(display_host("http://localhost:8080/test"), "localhost:8080");
+        assert_eq!(display_host("file:///tmp/index.html"), "");
+    }
+
+    #[test]
+    fn home_wallpaper_path_accepts_safe_preset_and_custom_names() {
+        assert_eq!(
+            home_wallpaper_path("preset:aurora.jpg").as_deref(),
+            Some("wallpapers/aurora.jpg")
+        );
+        assert_eq!(
+            home_wallpaper_path("custom:photo.png").as_deref(),
+            Some("custom-wallpapers/photo.png")
+        );
+        assert_eq!(home_wallpaper_path("preset:../secret"), None);
+        assert_eq!(home_wallpaper_path(""), None);
+    }
+
+    #[test]
+    fn favorite_tile_includes_favicon_and_initial_fallback() {
+        let html = render_favorite_tile("GitHub", "https://github.com/");
+        assert!(html.contains("https://github.com/favicon.ico"));
+        assert!(html.contains("fav-fallback"));
+        assert!(html.contains(">G<"));
+    }
+
+    #[test]
+    fn empty_bookmarks_shows_empty_state_and_separated_suggested_links() {
+        let (has_saved, html) = render_favorites_content(&[], "https://duckduckgo.com/?q={query}", "DuckDuckGo", "fav-grid");
+        assert!(!has_saved);
+        assert!(html.contains("fav-empty"));
+        assert!(html.contains("Suggested"));
+        assert!(html.contains("https://github.com/"));
+    }
+
+    #[test]
+    fn populated_bookmarks_renders_saved_favorites_without_empty_state() {
+        let bookmarks = vec![Bookmark {
+            title: "Rust Docs".to_string(),
+            url: "https://doc.rust-lang.org/".to_string(),
+        }];
+        let (has_saved, html) = render_favorites_content(
+            &bookmarks,
+            "https://duckduckgo.com/?q={query}",
+            "DuckDuckGo",
+            "fav-grid",
+        );
+        assert!(has_saved);
+        assert!(!html.contains("fav-empty"));
+        assert!(!html.contains("Suggested"));
+        assert!(html.contains("Rust Docs"));
     }
 }
