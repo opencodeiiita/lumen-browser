@@ -942,7 +942,10 @@ mod tests {
 
     #[test]
     fn display_host_strips_scheme_and_path() {
-        assert_eq!(display_host("https://github.com/opencodeiiita"), "github.com");
+        assert_eq!(
+            display_host("https://github.com/opencodeiiita"),
+            "github.com"
+        );
         assert_eq!(display_host("http://localhost:8080/test"), "localhost:8080");
         assert_eq!(display_host("file:///tmp/index.html"), "");
     }
@@ -971,7 +974,12 @@ mod tests {
 
     #[test]
     fn empty_bookmarks_shows_empty_state_and_separated_suggested_links() {
-        let (has_saved, html) = render_favorites_content(&[], "https://duckduckgo.com/?q={query}", "DuckDuckGo", "fav-grid");
+        let (has_saved, html) = render_favorites_content(
+            &[],
+            "https://duckduckgo.com/?q={query}",
+            "DuckDuckGo",
+            "fav-grid",
+        );
         assert!(!has_saved);
         assert!(html.contains("fav-empty"));
         assert!(html.contains("Suggested"));
