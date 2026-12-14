@@ -276,3 +276,34 @@ fn lru_policy_does_not_evict_when_switching_within_cap() {
     });
     assert_eq!(choose_lru_victim(&tabs, 1, 1), None);
 }
+
+#[test]
+fn closing_background_tab_preserves_active_tab() {
+    let mut session = SessionState::new("lumen://a");
+    session.add_tab("lumen://b");
+    session.add_tab("lumen://c");
+    session.active = 1;
+    let active_id = session.tabs[session.active].id;
+
+    session.close_tab(0);
+    assert_eq!(session.active, 0);
+    assert_eq!(session.tabs[session.active].id, active_id);
+
+    session.close_tab(1);
+    assert_eq!(session.active, 0);
+    assert_eq!(session.tabs[session.active].id, active_id);
+}
+
+#[test]
+fn saved_session_preserves_active_tab_after_background_close() {
+    let mut session = SessionState::new("lumen://a");
+    session.add_tab("lumen://b");
+    session.add_tab("lumen://c");
+    session.active = 1;
+    let active_id = session.tabs[session.active].id;
+
+    session.close_tab(0);
+    let restored = decode_session(&encode_session(&session).unwrap()).unwrap();
+    assert_eq!(restored.active, 0);
+    assert_eq!(restored.tabs[restored.active].id, active_id);
+}

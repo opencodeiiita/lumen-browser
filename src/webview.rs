@@ -1,6 +1,107 @@
 use super::*;
 
 // Keep builder setup and callback registration together to preserve capture lifetimes and signal order.
+fn apply_page_finished(browser: &Rc<RefCell<Browser>>, id: u64, loaded_url: &str) {
+    let loaded_url = loaded_url.to_string();
+    let mut app = browser.borrow_mut();
+    let mut https_action = 0_u8;
+    if app.https_check_stage > 0 && loaded_url.starts_with("https://") {
+        eprintln!("HTTPS_LOAD url={loaded_url}");
+        https_action = match app.https_check_stage {
+            1 => {
+                app.https_check_stage = 2;
+                1
+            }
+            2 => {
+                app.https_check_stage = 3;
+                2
+            }
+            3 => {
+                app.https_check_stage = 4;
+                3
+            }
+            4 => {
+                app.https_check_stage = 5;
+                eprintln!("HTTPS_CHECK complete back_reload=true");
+                0
+            }
+            _ => 0,
+        };
+    }
+    if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == id) {
+        tab.loading = false;
+        tab.load_progress = 1.0;
+        tab.state.url = loaded_url.clone();
+        tab.state.residency = TabResidency::Live;
+    }
+    if let Some(tab) = app.session.tabs.iter_mut().find(|tab| tab.id == id) {
+        tab.url = loaded_url.clone();
+        tab.residency = TabResidency::Live;
+    }
+    let title = app
+        .tabs
+        .iter()
+        .find(|tab| tab.id == id)
+        .map(|tab| tab.state.title.clone())
+        .unwrap_or_else(|| loaded_url.clone());
+    if !app.private_mode
+        && !loaded_url.starts_with("lumen://")
+        && app
+            .history
+            .last()
+            .is_none_or(|entry| entry.url != loaded_url)
+    {
+        let visited_at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or_default();
+        app.history.push(HistoryEntry {
+            title,
+            url: loaded_url.clone(),
+            visited_at,
+        });
+        if app.history.len() > 500 {
+            let excess = app.history.len() - 500;
+            app.history.drain(0..excess);
+        }
+    }
+    persist_session(&app);
+    if app.active_id == Some(id) {
+        app.address.set_text(&loaded_url);
+        app.status.set_text(if loaded_url.starts_with("https://") {
+            "Loaded HTTPS page"
+        } else {
+            "Loaded controlled fixture"
+        });
+    }
+    if https_action != 0 {
+        if let Some(view) = app
+            .tabs
+            .iter()
+            .find(|tab| tab.id == id)
+            .and_then(|tab| tab.view.as_ref())
+        {
+            match https_action {
+                1 => {
+                    let _ = view.evaluate_script(
+                            "(() => { const a=document.querySelector('a[href]'); if (a) a.click(); })()",
+                        );
+                }
+                2 => {
+                    let _ = view.evaluate_script("history.back();");
+                }
+                3 => {
+                    let _ = view.reload();
+                }
+                _ => {}
+            }
+        }
+    }
+    drop(app);
+    update_loading_overlay(&browser);
+    notify_shell(&browser);
+}
+
 pub(super) fn build_view(
     browser: &Rc<RefCell<Browser>>,
     id: u64,
@@ -212,11 +313,13 @@ pub(super) fn build_view(
                     match command {
                         bridge::BrowserCommand::Navigate { url } => {
                             if allowed_navigation(&url) {
-                                with_active(&app_for_ipc, |tab| {
-                                    if let Some(view) = tab.view.as_ref() {
-                                        let _ = view.load_url(&url);
-                                    }
+                                let view = read_then_release(&app_for_ipc, |app| {
+                                    app.active_id
+                                        .and_then(|id| native_view_for_tab(&app_for_ipc, id))
                                 });
+                                if let Some(view) = view {
+                                    let _ = view.load_uri(&url);
+                                }
                             }
                         }
                         bridge::BrowserCommand::CreateTab { url } => {
@@ -226,9 +329,12 @@ pub(super) fn build_view(
                         bridge::BrowserCommand::TogglePinned { id } => toggle_tab_pinned(&app_for_ipc, id),
                         bridge::BrowserCommand::SetTabGroup { id, name } => set_tab_group(&app_for_ipc, id, name),
                         bridge::BrowserCommand::ActivateTab { id } => switch_tab(&app_for_ipc, id),
-                        bridge::BrowserCommand::Reload { id } => with_tab(&app_for_ipc, id, |tab| {
-                            if let Some(view) = tab.view.as_ref() { let _ = view.reload(); }
-                        }),
+                        bridge::BrowserCommand::Reload { id } => {
+                            let view = native_view_for_tab(&app_for_ipc, id);
+                            if let Some(view) = view {
+                                let _ = view.reload();
+                            }
+                        }
                         bridge::BrowserCommand::Back { id } => with_tab(&app_for_ipc, id, |tab| {
                             if let Some(view) = tab.view.as_ref() { let _ = view.evaluate_script("history.back();"); }
                         }),
@@ -326,7 +432,9 @@ pub(super) fn build_view(
         })
         .with_on_page_load_handler(move |event, loaded_url| {
             if let wry::PageLoadEvent::Started = event {
-                let mut app = app_for_page.borrow_mut();
+                let Ok(mut app) = app_for_page.try_borrow_mut() else {
+                    return;
+                };
                 if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == id) {
                     tab.loading = true;
                     tab.load_progress = 0.06;
@@ -343,102 +451,18 @@ pub(super) fn build_view(
                 return;
             }
             if let wry::PageLoadEvent::Finished = event {
-                let mut app = app_for_page.borrow_mut();
-                let mut https_action = 0_u8;
-                if app.https_check_stage > 0 && loaded_url.starts_with("https://") {
-                    eprintln!("HTTPS_LOAD url={loaded_url}");
-                    https_action = match app.https_check_stage {
-                        1 => {
-                            app.https_check_stage = 2;
-                            1
-                        }
-                        2 => {
-                            app.https_check_stage = 3;
-                            2
-                        }
-                        3 => {
-                            app.https_check_stage = 4;
-                            3
-                        }
-                        4 => {
-                            app.https_check_stage = 5;
-                            eprintln!("HTTPS_CHECK complete back_reload=true");
-                            0
-                        }
-                        _ => 0,
-                    };
-                }
-                if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == id) {
-                    tab.loading = false;
-                    tab.load_progress = 1.0;
-                    tab.state.url = loaded_url.clone();
-                    tab.state.residency = TabResidency::Live;
-                }
-                if let Some(tab) = app.session.tabs.iter_mut().find(|tab| tab.id == id) {
-                    tab.url = loaded_url.clone();
-                    tab.residency = TabResidency::Live;
-                }
-                let title = app
-                    .tabs
-                    .iter()
-                    .find(|tab| tab.id == id)
-                    .map(|tab| tab.state.title.clone())
-                    .unwrap_or_else(|| loaded_url.clone());
-                if !app.private_mode && !loaded_url.starts_with("lumen://")
-                    && app
-                        .history
-                        .last()
-                        .is_none_or(|entry| entry.url != loaded_url)
-                {
-                    let visited_at = std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .map(|duration| duration.as_secs())
-                        .unwrap_or_default();
-                    app.history.push(HistoryEntry {
-                        title,
-                        url: loaded_url.clone(),
-                        visited_at,
+                if app_for_page.try_borrow().is_err() {
+                    // A synchronous WebKit signal re-entered while browser state was borrowed.
+                    // Defer the completion instead of dropping it, so loading state, URL,
+                    // history and the address bar still settle once the borrow is released.
+                    let retry = Rc::clone(&app_for_page);
+                    let retry_url = loaded_url.clone();
+                    gtk::glib::idle_add_local_once(move || {
+                        apply_page_finished(&retry, id, &retry_url);
                     });
-                    if app.history.len() > 500 {
-                        let excess = app.history.len() - 500;
-                        app.history.drain(0..excess);
-                    }
+                    return;
                 }
-                persist_session(&app);
-                if app.active_id == Some(id) {
-                    app.address.set_text(&loaded_url);
-                    app.status.set_text(if loaded_url.starts_with("https://") {
-                        "Loaded HTTPS page"
-                    } else {
-                        "Loaded controlled fixture"
-                    });
-                }
-                if https_action != 0 {
-                    if let Some(view) = app
-                        .tabs
-                        .iter()
-                        .find(|tab| tab.id == id)
-                        .and_then(|tab| tab.view.as_ref())
-                    {
-                        match https_action {
-                            1 => {
-                                let _ = view.evaluate_script(
-                                    "(() => { const a=document.querySelector('a[href]'); if (a) a.click(); })()",
-                                );
-                            }
-                            2 => {
-                                let _ = view.evaluate_script("history.back();");
-                            }
-                            3 => {
-                                let _ = view.reload();
-                            }
-                            _ => {}
-                        }
-                    }
-                }
-                drop(app);
-                update_loading_overlay(&app_for_page);
-                notify_shell(&app_for_page);
+                apply_page_finished(&app_for_page, id, &loaded_url);
             }
         })
         .with_document_title_changed_handler(move |title| {
@@ -519,7 +543,9 @@ pub(super) fn build_view(
     native.connect_estimated_load_progress_notify(move |webview| {
         let progress = webview.estimated_load_progress();
         let changed = {
-            let mut app = app_for_progress.borrow_mut();
+            let Ok(mut app) = app_for_progress.try_borrow_mut() else {
+                return;
+            };
             if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == id) {
                 if tab.loading && (tab.load_progress - progress).abs() >= 0.01 {
                     tab.load_progress = progress;

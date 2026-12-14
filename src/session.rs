@@ -174,6 +174,9 @@ impl SessionState {
             return;
         }
         self.tabs.remove(index);
+        if index < self.active {
+            self.active -= 1;
+        }
         self.active = self.active.min(self.tabs.len() - 1);
     }
 }

@@ -21,3 +21,46 @@ pub use session::{
     save_session_atomic, ClosedTabEntry, DiscardEligibility, NamedSession, SessionState,
     SitePermission, TabResidency, TabState,
 };
+
+/// Runs `read` against shared state and returns its result with the borrow released before the
+/// caller acts on it.
+///
+/// Loading a page can synchronously re-enter browser state through a WebKit signal (for example
+/// `notify::estimated-load-progress` fired from inside `webkit_web_view_load_uri`). Anything that
+/// can trigger such a signal must run after this function returns, never inside the closure, or the
+/// re-entrant borrow aborts the process.
+pub fn read_then_release<T, R>(state: &std::cell::RefCell<T>, read: impl FnOnce(&T) -> R) -> R {
+    read(&state.borrow())
+}
+
+#[cfg(test)]
+mod borrow_tests {
+    use super::read_then_release;
+    use std::cell::RefCell;
+
+    #[test]
+    fn read_then_release_lets_a_load_callback_re_enter_the_state() {
+        let state = RefCell::new(vec![1_u8]);
+
+        // The snapshot is taken and the borrow is released before the caller acts on it, so a
+        // callback fired by the action can borrow the same state mutably.
+        let snapshot = read_then_release(&state, |values| values.clone());
+        state.borrow_mut().extend(snapshot);
+        assert_eq!(*state.borrow(), vec![1, 1]);
+    }
+
+    #[test]
+    fn acting_while_the_borrow_is_held_is_rejected() {
+        // This is the ordering that aborted the browser: `with_active` held a shared borrow while
+        // `load_url` synchronously fired the progress handler, which took a mutable borrow.
+        let state = RefCell::new(vec![1_u8]);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _held = state.borrow();
+            let _ = state.borrow_mut();
+        }));
+        assert!(
+            outcome.is_err(),
+            "a mutable borrow while state is borrowed must be rejected"
+        );
+    }
+}

@@ -45,8 +45,8 @@ use library_pages::{show_bookmarks, show_history};
 use lifecycle::open_private_window;
 use lumen_browser::{
     assign_tab_group, choose_lru_victim, incomplete_download_error, normalize_address,
-    save_data_atomic, Bookmark, ClosedTabEntry, HistoryEntry, NamedSession, PersistentData,
-    Preferences, SessionState, SitePermission, TabResidency, TabState,
+    read_then_release, save_data_atomic, Bookmark, ClosedTabEntry, HistoryEntry, NamedSession,
+    PersistentData, Preferences, SessionState, SitePermission, TabResidency, TabState,
 };
 use native_chrome::{
     apply_native_widget_theme, icon_button, install_chrome_css, toolbar_height, trace_shell_pointer,
