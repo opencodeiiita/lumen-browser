@@ -8,10 +8,11 @@ import { SearchEngineIcon, searchEngines } from '../browser/SearchEngineIcon';
 import { Button, ColorPicker, Icon, IconButton, Picker, SegmentedControl, SettingsRow, Stepper, Switch, TextField } from '../../ui';
 import { builtInWallpapers, dataRangeOptions, densityOptions, homeDisplayOptions, keyboardShortcutRows, layoutOptions, settingsSearchEntries, settingsSections, sideOptions, startupOptions, textSizeOptions, textSizeSteps, themeOptions, type SettingsSectionId } from './settingsData';
 import { SettingCard, SettingsPreview, ShortcutRecorder, TextSizeStepper } from './SettingsComponents';
+import { ClearDataModal, type BrowsingDataRange } from '../pages/ClearDataModal';
 import { InternalPageShell, PageTabs, pageMeta } from '../pages/InternalPageShell';
 
 export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge: BrowserBridge }) {
-  const initialSection = new URLSearchParams(window.location.search).get('section');
+  const initialSection = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('section') : null;
   const [section, setSection] = useState<SettingsSectionId>(
     settingsSections.some((item) => item.id === initialSection) ? initialSection as SettingsSectionId : 'appearance',
   );
@@ -19,7 +20,9 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
   const [previewOpen, setPreviewOpen] = useState(true);
   const [shortcutSearch, setShortcutSearch] = useState('');
   const [sessionName, setSessionName] = useState('');
-  const [dataRange, setDataRange] = useState<'hour' | 'day' | 'week' | 'month' | 'all'>('all');
+  const [dataRange, setDataRange] = useState<BrowsingDataRange>('all');
+  const [confirmModal, setConfirmModal] = useState<'browsingData' | 'restoreDefaults' | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const settingsFile = useRef<HTMLInputElement>(null);
   const currentProvider = state.searchProvider ?? DEFAULT_SEARCH_PROVIDER;
   const isPresetProvider = searchEngines.some((engine) => engine.url === currentProvider);
@@ -32,14 +35,26 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
   }, [currentProvider]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+      if (event.key === 'Escape' && !confirmModal) {
+        if (event.target instanceof HTMLInputElement && event.target !== searchInputRef.current) return;
+        if (query) {
+          event.preventDefault();
+          setQuery('');
+          return;
+        }
         event.preventDefault();
         bridge.dispatch({ type: 'closeSettings' });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [bridge]);
+  }, [bridge, confirmModal, query]);
   const set = (key: string, value: string | number | boolean) => bridge.dispatch({ type: 'setPreference', key, value });
   const portableSettings = {
     theme: state.theme, accent: state.accent, density: state.density, textSize: state.textSize ?? 'default',
@@ -415,10 +430,10 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
           })}
         </SettingCard>
       ) : null}
-      <SettingCard title="Data" description="Clear history, cookies, site storage and cached files.">
-        <SettingsRow label="Clear browsing data">
+      <SettingCard title="Data" description="Clear history, cookies, site storage and cached files. Confirmation shows exact data scope first.">
+        <SettingsRow label="Clear browsing data" description="Choose a time range; a confirmation dialog lists removed items first.">
           <Picker label="Time range" value={dataRange} options={dataRangeOptions} onChange={setDataRange} />
-          <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'clearBrowsingData', range: dataRange })}>Clear data</Button>
+          <Button variant="secondary" onClick={() => setConfirmModal('browsingData')}>Clear data…</Button>
         </SettingsRow>
         <SettingsRow label="Site data" description="Inspect and clear stored data for websites.">
           <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'openSiteData' })}>Inspect site data</Button>
@@ -532,11 +547,26 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
         <PageTabs page="settings" bridge={bridge} />
         <div className="internal-tools">
           <TextField
+            inputRef={searchInputRef}
             containerClassName="internal-search"
             leading={<Icon as={Search} size="sm" />}
-            trailing={<kbd>Ctrl K</kbd>}
+            trailing={
+              query ? (
+                <IconButton label="Clear settings search" size="sm" onClick={() => { setQuery(''); searchInputRef.current?.focus(); }}>
+                  <Icon as={X} size="xs" />
+                </IconButton>
+              ) : (
+                <kbd>Ctrl K</kbd>
+              )
+            }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query) {
+                event.stopPropagation();
+                setQuery('');
+              }
+            }}
             placeholder="Search settings"
             aria-label="Search settings"
           />
@@ -560,15 +590,15 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
             </button>
           ))}
           <div className="settings-rail__footer">
-            <Button variant="ghost" className="settings-reset" onClick={reset}>Restore defaults</Button>
+            <Button variant="ghost" className="settings-reset" onClick={() => setConfirmModal('restoreDefaults')}>Restore defaults…</Button>
           </div>
         </aside>
-        <div className="settings-body">
+        <main className="settings-body">
           {query ? (
             <div className="settings-results">
-              <div className="settings-results__head">
+              <div className="settings-results__head" role="status" aria-live="polite">
                 <h2>Results for “{query}”</h2>
-                <span>{sectionMatches.length} settings</span>
+                <span>{sectionMatches.length} {sectionMatches.length === 1 ? 'setting' : 'settings'}</span>
               </div>
               {sectionMatches.map((entry) => (
                 <button
@@ -583,13 +613,18 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
                   <Icon as={ChevronRight} size="sm" />
                 </button>
               ))}
-              {!sectionMatches.length ? <p className="inline-empty">No settings match that search.</p> : null}
+              {!sectionMatches.length ? (
+                <div className="inline-empty-block">
+                  <p className="inline-empty">No settings match “{query}”.</p>
+                  <Button variant="secondary" onClick={() => { setQuery(''); searchInputRef.current?.focus(); }}>Clear search</Button>
+                </div>
+              ) : null}
             </div>
           ) : (
             <>
               <header className="settings-body__head">
                 <div>
-                  <span className="eyebrow">{settingsSections.find((item) => item.id === section)?.label}</span>
+                  <span className="eyebrow">Settings</span>
                   <h2>{settingsSections.find((item) => item.id === section)?.label}</h2>
                 </div>
                 <IconButton
@@ -600,10 +635,15 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
                   <Icon as={previewOpen ? PanelRightClose : PanelRightOpen} size="sm" />
                 </IconButton>
               </header>
-              <div className="settings-section-stack">{renderSection()}</div>
+              <div className="settings-section-stack">
+                {renderSection()}
+                <div className="settings-mobile-actions">
+                  <Button variant="ghost" onClick={() => setConfirmModal('restoreDefaults')}>Restore default settings…</Button>
+                </div>
+              </div>
             </>
           )}
-        </div>
+        </main>
         {previewOpen ? (
           <aside className="settings-preview-rail" aria-label="Live preview">
             <div className="settings-preview-head">
@@ -617,6 +657,22 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
           </aside>
         ) : null}
       </div>
+      {confirmModal ? (
+        <ClearDataModal
+          mode={confirmModal}
+          range={dataRange}
+          onRangeChange={setDataRange}
+          onCancel={() => setConfirmModal(null)}
+          onConfirm={() => {
+            if (confirmModal === 'browsingData') {
+              bridge.dispatch({ type: 'clearBrowsingData', range: dataRange });
+            } else {
+              reset();
+            }
+            setConfirmModal(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

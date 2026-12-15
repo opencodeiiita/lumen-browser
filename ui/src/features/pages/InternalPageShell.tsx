@@ -15,12 +15,11 @@ const browserPages = [
 
 export const pageMeta: Record<NonNullable<BrowserState['panelPage']>, { title: string; description: string }> = {
   settings: { title: 'Settings', description: 'Shape how Lumen looks and behaves. Websites keep their own appearance.' },
-  downloads: { title: 'Downloads', description: 'Files in flight and everything you have saved.' },
-  privacy: { title: 'Privacy & Security', description: 'Protection, permissions and the data sites leave behind.' },
-  history: { title: 'History', description: 'Everything you have visited, grouped by day.' },
-  bookmarks: { title: 'Bookmarks', description: 'Saved pages, organised by site.' },
+  downloads: { title: 'Downloads', description: 'Files in flight, status actions and saved locations.' },
+  privacy: { title: 'Privacy & Security', description: 'Tracking protection, site permissions and browsing data controls.' },
+  history: { title: 'History', description: 'Everything you have visited, searchable and grouped by day.' },
+  bookmarks: { title: 'Bookmarks', description: 'Saved pages organised by domain folder with quick import/export.' },
 };
-
 
 export function PageTabs({ page, bridge }: { page: NonNullable<BrowserState['panelPage']>; bridge: BrowserBridge }) {
   return (
@@ -58,20 +57,28 @@ export function InternalPageShell({
   description: string;
   contentClassName?: string;
   toolbar?: ReactNode;
-  children: (query: string) => ReactNode;
+  children: (query: string, clearQuery: () => void) => ReactNode;
 }) {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
+      if (event.key === 'Escape' && event.target === searchRef.current && query) {
+        event.preventDefault();
+        setQuery('');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [query]);
+
   return (
     <div className={shellClasses(state, `internal-page${state.minimalChrome ? ' top-flush' : ''}`)} style={shellStyle(state)}>
       <header className="internal-header">
@@ -88,9 +95,23 @@ export function InternalPageShell({
             inputRef={searchRef}
             containerClassName="internal-search"
             leading={<Icon as={Search} size="sm" />}
-            trailing={<kbd>Ctrl K</kbd>}
+            trailing={
+              query ? (
+                <IconButton label={`Clear ${title.toLowerCase()} search`} size="sm" onClick={() => { setQuery(''); searchRef.current?.focus(); }}>
+                  <Icon as={X} size="xs" />
+                </IconButton>
+              ) : (
+                <kbd>Ctrl K</kbd>
+              )
+            }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query) {
+                event.stopPropagation();
+                setQuery('');
+              }
+            }}
             placeholder={`Search ${title.toLowerCase()}`}
             aria-label={`Search ${title}`}
           />
@@ -100,9 +121,9 @@ export function InternalPageShell({
         </div>
       </header>
       {toolbar ? <div className="internal-toolbar">{toolbar}</div> : null}
-      <div className={`internal-content ${contentClassName}`.trim()}>
-        {children(query)}
-      </div>
+      <main className={`internal-content ${contentClassName}`.trim()}>
+        {children(query, () => setQuery(''))}
+      </main>
     </div>
   );
 }

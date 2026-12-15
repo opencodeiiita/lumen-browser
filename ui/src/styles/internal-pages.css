@@ -165,3 +165,40 @@
   max-width: 1180px;
   margin: 0 auto;
 }
+
+@media (max-width: 560px) {
+  .internal-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 12px;
+    padding: 12px 14px;
+  }
+
+  .internal-nav {
+    grid-column: 1 / -1;
+    order: 3;
+    justify-self: stretch;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .internal-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .internal-tools {
+    justify-self: end;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .internal-tools .internal-search {
+    width: clamp(120px, 38vw, 190px);
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .internal-tab {
+    transition: none;
+  }
+}
