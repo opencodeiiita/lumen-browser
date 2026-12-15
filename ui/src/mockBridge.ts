@@ -26,6 +26,9 @@ const seed: BrowserState = {
 export class MockBridge implements BrowserBridge {
   private state = structuredClone(seed);
   private listeners = new Set<(state: BrowserState) => void>();
+  constructor(initial: Partial<BrowserState> = {}) {
+    this.state = { ...this.state, ...structuredClone(initial) };
+  }
   async getState() { return structuredClone(this.state); }
   subscribe(listener: (state: BrowserState) => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   async dispatch(command: BrowserCommand) {

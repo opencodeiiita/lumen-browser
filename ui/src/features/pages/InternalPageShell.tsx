@@ -4,6 +4,7 @@ import { Bookmark, Clock, Download, Route, Search, Settings, ShieldCheck, X } fr
 import type { BrowserBridge, BrowserState } from '../../types';
 import { shellClasses, shellStyle } from '../browser/shellStyle';
 import { Icon, IconButton, TextField } from '../../ui';
+import '../../styles/library-pages.css';
 
 const browserPages = [
   ['settings', 'Settings', 'openSettings', Settings],
@@ -41,6 +42,49 @@ export function PageTabs({ page, bridge }: { page: NonNullable<BrowserState['pan
   );
 }
 
+export function InternalPageHeader({ page, bridge, title, description, query, onQueryChange }: {
+  page: NonNullable<BrowserState['panelPage']>;
+  bridge: BrowserBridge;
+  title: string;
+  description: string;
+  query: string;
+  onQueryChange: (query: string) => void;
+}) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchLabel = page === 'settings' ? 'Search settings' : `Search ${title}`;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  return <header className="internal-header">
+    <div className="internal-title-row">
+      <div className="internal-brand">
+        <span className="internal-logo"><Icon as={Route} size="sm" /></span>
+        <div className="internal-heading"><h1>{title}</h1><p>{description}</p></div>
+      </div>
+      <div className="internal-tools">
+        <div role="search" aria-label={searchLabel}>
+          <TextField inputRef={searchRef} type="search" containerClassName="internal-search" leading={<Icon as={Search} size="sm" />}
+            trailing={query ? <IconButton label={`Clear ${title.toLowerCase()} search`} size="sm" onClick={() => { onQueryChange(''); searchRef.current?.focus(); }}><Icon as={X} size="xs" /></IconButton> : <kbd>Ctrl K</kbd>}
+            value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} />
+        </div>
+        <IconButton label={page === 'settings' ? 'Close Settings' : 'Close page'} className="internal-close" onClick={() => bridge.dispatch({ type: 'closeSettings' })}><Icon as={X} size="sm" /></IconButton>
+      </div>
+    </div>
+    <PageTabs page={page} bridge={bridge} />
+  </header>;
+}
+
 export function InternalPageShell({
   state,
   bridge,
@@ -61,48 +105,13 @@ export function InternalPageShell({
   children: (query: string) => ReactNode;
 }) {
   const [query, setQuery] = useState('');
-  const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
   return (
-    <div className={shellClasses(state, `internal-page${state.minimalChrome ? ' top-flush' : ''}`)} style={shellStyle(state)}>
-      <header className="internal-header">
-        <div className="internal-brand">
-          <span className="internal-logo"><Icon as={Route} size="sm" /></span>
-          <div className="internal-heading">
-            <h1>{title}</h1>
-            <p>{description}</p>
-          </div>
-        </div>
-        <PageTabs page={page} bridge={bridge} />
-        <div className="internal-tools">
-          <TextField
-            inputRef={searchRef}
-            containerClassName="internal-search"
-            leading={<Icon as={Search} size="sm" />}
-            trailing={<kbd>Ctrl K</kbd>}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${title.toLowerCase()}`}
-            aria-label={`Search ${title}`}
-          />
-          <IconButton label="Close page" className="internal-close" onClick={() => bridge.dispatch({ type: 'closeSettings' })}>
-            <Icon as={X} size="sm" />
-          </IconButton>
-        </div>
-      </header>
+    <div className={shellClasses(state, `internal-page library-pages${state.minimalChrome ? ' top-flush' : ''}`)} style={shellStyle(state)}>
+      <InternalPageHeader page={page} bridge={bridge} title={title} description={description} query={query} onQueryChange={setQuery} />
       {toolbar ? <div className="internal-toolbar">{toolbar}</div> : null}
-      <div className={`internal-content ${contentClassName}`.trim()}>
+      <main className={`internal-content ${contentClassName}`.trim()}>
         {children(query)}
-      </div>
+      </main>
     </div>
   );
 }

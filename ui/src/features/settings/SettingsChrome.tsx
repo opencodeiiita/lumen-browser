@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { Check, ChevronRight, Database, Download, Lock, Monitor, Moon, Plus, RefreshCw, Route, Search, Settings, Shield, PanelRightClose, PanelRightOpen, ShieldCheck, SlidersHorizontal, Sun, Upload, X } from 'lucide-react';
+import { Check, ChevronRight, Download, Monitor, Moon, Plus, RefreshCw, Search, Settings, PanelRightClose, PanelRightOpen, SlidersHorizontal, Sun, Upload, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { DEFAULT_SEARCH_PROVIDER } from '../../addressSubmission';
 import { shellClasses, shellStyle } from '../browser/shellStyle';
 import { SearchEngineIcon, searchEngines } from '../browser/SearchEngineIcon';
 import { Button, ColorPicker, Icon, IconButton, Picker, SegmentedControl, SettingsRow, Stepper, Switch, TextField } from '../../ui';
-import { builtInWallpapers, dataRangeOptions, densityOptions, homeDisplayOptions, keyboardShortcutRows, layoutOptions, settingsSearchEntries, settingsSections, sideOptions, startupOptions, textSizeOptions, textSizeSteps, themeOptions, type SettingsSectionId } from './settingsData';
+import { builtInWallpapers, densityOptions, homeDisplayOptions, keyboardShortcutRows, layoutOptions, settingsSearchEntries, settingsSections, sideOptions, startupOptions, textSizeOptions, textSizeSteps, themeOptions, type SettingsSectionId } from './settingsData';
 import { SettingCard, SettingsPreview, ShortcutRecorder, TextSizeStepper } from './SettingsComponents';
-import { InternalPageShell, PageTabs, pageMeta } from '../pages/InternalPageShell';
+import { InternalPageHeader, pageMeta } from '../pages/InternalPageShell';
+import { PrivacyContent } from '../pages/PrivacyContent';
+import { ConfirmationDialog } from '../pages/ConfirmationDialog';
 
 export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge: BrowserBridge }) {
   const initialSection = new URLSearchParams(window.location.search).get('section');
@@ -16,7 +18,10 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
     settingsSections.some((item) => item.id === initialSection) ? initialSection as SettingsSectionId : 'appearance',
   );
   const [query, setQuery] = useState('');
-  const [previewOpen, setPreviewOpen] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const settingsBody = useRef<HTMLElement>(null);
+  useEffect(() => { if (settingsBody.current) settingsBody.current.scrollTop = 0; }, [section, !!query.trim()]);
   const [shortcutSearch, setShortcutSearch] = useState('');
   const [sessionName, setSessionName] = useState('');
   const [dataRange, setDataRange] = useState<'hour' | 'day' | 'week' | 'month' | 'all'>('all');
@@ -100,35 +105,35 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
       setCustomProvider(currentProvider);
     }
   };
-  const reset = () => {
-    set('theme', 'system');
-    set('accent', '#A65A3A');
-    set('density', 'comfortable');
-    set('textSize', 'default');
-    set('reduceMotion', false);
-    set('highContrast', false);
-    set('strongFocus', false);
+  const reset = async () => {
+    await set('theme', 'system');
+    await set('accent', '#A65A3A');
+    await set('density', 'comfortable');
+    await set('textSize', 'default');
+    await set('reduceMotion', false);
+    await set('highContrast', false);
+    await set('strongFocus', false);
     setCustomSearchEnabled(false);
-    set('searchProvider', DEFAULT_SEARCH_PROVIDER);
-    set('layout', 'vertical');
-    set('sidebarSide', 'left');
-    set('sidebarCollapsed', false);
-    set('sidebarHover', false);
-    set('sidebarWidth', 240);
-    set('sidebarCollapsedWidth', 36);
-    set('addressHover', false);
-    set('minimalChrome', false);
-    set('cornerRadius', 10);
-    set('roundedCorners', false);
-    set('restoreTabs', true);
-    set('homeWallpaper', '');
-    set('homeFavoritesMode', 'hover');
-    set('homeHistoryMode', 'hover');
-    set('transparency', false);
-    set('gestureLeft', 'none');
-    set('gestureRight', 'none');
-    set('gestureUp', 'none');
-    set('gestureDown', 'none');
+    await set('searchProvider', DEFAULT_SEARCH_PROVIDER);
+    await set('layout', 'vertical');
+    await set('sidebarSide', 'left');
+    await set('sidebarCollapsed', false);
+    await set('sidebarHover', false);
+    await set('sidebarWidth', 240);
+    await set('sidebarCollapsedWidth', 36);
+    await set('addressHover', false);
+    await set('minimalChrome', false);
+    await set('cornerRadius', 10);
+    await set('roundedCorners', false);
+    await set('restoreTabs', true);
+    await set('homeWallpaper', '');
+    await set('homeFavoritesMode', 'hover');
+    await set('homeHistoryMode', 'hover');
+    await set('transparency', false);
+    await set('gestureLeft', 'none');
+    await set('gestureRight', 'none');
+    await set('gestureUp', 'none');
+    await set('gestureDown', 'none');
   };
   const currentWallpaper = state.homeWallpaper ?? '';
   const customWallpapers = state.customWallpapers ?? [];
@@ -136,7 +141,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
   const historyMode = state.homeHistoryMode ?? (state.homeShowHistory === false ? 'off' : 'hover');
   const sectionMatches = settingsSearchEntries.filter((entry) => {
     const haystack = `${entry.label} ${entry.hint} ${entry.section}`.toLowerCase();
-    return haystack.includes(query.toLowerCase());
+    return haystack.includes(query.trim().toLowerCase());
   });
 
   const renderHomePage = () => (
@@ -372,60 +377,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
     </SettingCard>
   );
 
-  const renderPrivacy = () => (
-    <>
-      <div className="stat-grid">
-        <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={ShieldCheck} size="md" /></span>
-          <div><small>Tracking protection</small><strong>{state.protectionEnabled ? 'Active' : 'Paused'}</strong></div>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={Shield} size="md" /></span>
-          <div><small>Trackers blocked</small><strong>{state.engine.trackerCount ?? '—'}</strong></div>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={Lock} size="md" /></span>
-          <div><small>Sandboxed renderer</small><strong>{state.engine.sandbox ? 'On' : 'Unavailable'}</strong></div>
-        </div>
-        <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={Database} size="md" /></span>
-          <div><small>Active site</small><strong>{state.activeSite ?? 'None'}</strong></div>
-        </div>
-      </div>
-      <SettingCard title="Protection">
-        <SettingsRow label="Tracking protection" description="Protection applies to eligible pages as they load.">
-          <Switch checked={!!state.protectionEnabled} onChange={(enabled) => bridge.dispatch({ type: 'setProtectionEnabled', enabled })} label="Tracking protection" />
-        </SettingsRow>
-        {state.activeSite ? (
-          <SettingsRow label={`Exception for ${state.activeSite}`} description="Allow this site to load without filtering.">
-            <Switch checked={!!state.protectionExceptions?.includes(state.activeSite)} onChange={(enabled) => bridge.dispatch({ type: 'setSiteProtectionException', site: state.activeSite!, enabled })} label="Disable protection for this site" />
-          </SettingsRow>
-        ) : null}
-      </SettingCard>
-      {state.activeSite ? (
-        <SettingCard title="Site permissions" description={`Permissions for ${state.activeSite}.`}>
-          {(['camera', 'microphone', 'location', 'notifications'] as const).map((permission) => {
-            const allowed = !!state.sitePermissions?.some((item) => item.site === state.activeSite && item.permission === permission && item.allowed);
-            const label = permission[0].toUpperCase() + permission.slice(1);
-            return (
-              <SettingsRow key={permission} label={label} description="Blocked by default unless allowed for this site.">
-                <Switch checked={allowed} onChange={(enabled) => bridge.dispatch({ type: 'setSitePermission', site: state.activeSite!, permission, allowed: enabled })} label={`${label} for ${state.activeSite}`} />
-              </SettingsRow>
-            );
-          })}
-        </SettingCard>
-      ) : null}
-      <SettingCard title="Data" description="Clear history, cookies, site storage and cached files.">
-        <SettingsRow label="Clear browsing data">
-          <Picker label="Time range" value={dataRange} options={dataRangeOptions} onChange={setDataRange} />
-          <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'clearBrowsingData', range: dataRange })}>Clear data</Button>
-        </SettingsRow>
-        <SettingsRow label="Site data" description="Inspect and clear stored data for websites.">
-          <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'openSiteData' })}>Inspect site data</Button>
-        </SettingsRow>
-      </SettingCard>
-    </>
-  );
+  const renderPrivacy = () => <PrivacyContent state={state} bridge={bridge} range={dataRange} onRangeChange={setDataRange} />;
 
   const renderKeyboard = () => (
     <SettingCard title="Keyboard shortcuts" description="Focus a field and press Ctrl or Alt with a key.">
@@ -520,55 +472,30 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
   };
 
   return (
-    <div className={shellClasses(state, `internal-page settings-shell${state.minimalChrome ? ' top-flush' : ''}`)} style={shellStyle(state)}>
-      <header className="internal-header">
-        <div className="internal-brand">
-          <span className="internal-logo"><Icon as={Route} size="sm" /></span>
-          <div className="internal-heading">
-            <h1>Settings</h1>
-            <p>{pageMeta.settings.description}</p>
-          </div>
-        </div>
-        <PageTabs page="settings" bridge={bridge} />
-        <div className="internal-tools">
-          <TextField
-            containerClassName="internal-search"
-            leading={<Icon as={Search} size="sm" />}
-            trailing={<kbd>Ctrl K</kbd>}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search settings"
-            aria-label="Search settings"
-          />
-          <IconButton label="Close Settings" className="internal-close" onClick={() => bridge.dispatch({ type: 'closeSettings' })}>
-            <Icon as={X} size="sm" />
-          </IconButton>
-        </div>
-      </header>
-      <div className={`settings-workspace${previewOpen ? '' : ' preview-collapsed'}`}>
+    <div className={shellClasses(state, `internal-page library-pages settings-shell${state.minimalChrome ? ' top-flush' : ''}`)} style={shellStyle(state)}>
+      <InternalPageHeader page="settings" bridge={bridge} title="Settings" description={pageMeta.settings.description} query={query} onQueryChange={setQuery} />
+      <div className="settings-mobile-navigation"><Picker label="Settings category" value={section} options={settingsSections.map((item) => ({ value: item.id, label: item.label, icon: <Icon as={item.icon} size="sm" /> }))} onChange={(value) => { setSection(value); setQuery(''); }} /></div>
+      <div className="settings-workspace preview-collapsed">
         <aside className="settings-rail" aria-label="Settings categories">
           {settingsSections.map((item) => (
             <button
               key={item.id}
               type="button"
               className="settings-rail__item"
-              aria-current={section === item.id && !query ? 'page' : undefined}
+              aria-current={section === item.id && !query.trim() ? 'page' : undefined}
               onClick={() => { setSection(item.id); setQuery(''); }}
             >
               <Icon as={item.icon} size="sm" />
               <span>{item.label}</span>
             </button>
           ))}
-          <div className="settings-rail__footer">
-            <Button variant="ghost" className="settings-reset" onClick={reset}>Restore defaults</Button>
-          </div>
         </aside>
-        <div className="settings-body">
-          {query ? (
+        <main className="settings-body" ref={settingsBody}>
+          {query.trim() ? (
             <div className="settings-results">
               <div className="settings-results__head">
                 <h2>Results for “{query}”</h2>
-                <span>{sectionMatches.length} settings</span>
+                <span role="status">{sectionMatches.length} matching settings</span>
               </div>
               {sectionMatches.map((entry) => (
                 <button
@@ -583,39 +510,36 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
                   <Icon as={ChevronRight} size="sm" />
                 </button>
               ))}
-              {!sectionMatches.length ? <p className="inline-empty">No settings match that search.</p> : null}
+              {!sectionMatches.length ? <p className="inline-empty" role="status">No settings match that search. Try a feature name such as theme, tabs or privacy.</p> : null}
             </div>
           ) : (
             <>
               <header className="settings-body__head">
                 <div>
-                  <span className="eyebrow">{settingsSections.find((item) => item.id === section)?.label}</span>
                   <h2>{settingsSections.find((item) => item.id === section)?.label}</h2>
                 </div>
-                <IconButton
+                <div className="settings-section-actions"><Button variant="ghost" onClick={() => setResetOpen(true)}>Restore defaults…</Button><IconButton
+                  aria-expanded={previewOpen}
                   label={previewOpen ? 'Hide live preview' : 'Show live preview'}
                   className="preview-toggle"
                   onClick={() => setPreviewOpen((open) => !open)}
                 >
                   <Icon as={previewOpen ? PanelRightClose : PanelRightOpen} size="sm" />
-                </IconButton>
+                </IconButton></div>
               </header>
+              {previewOpen ? <aside className="settings-preview-rail" aria-label="Appearance preview">
+                <div className="settings-preview-head"><span>Appearance preview</span></div>
+                <SettingsPreview state={state} />
+                <p className="preview-note">Theme, accent, density and text preferences appear here as you change them.</p>
+              </aside> : null}
               <div className="settings-section-stack">{renderSection()}</div>
             </>
           )}
-        </div>
-        {previewOpen ? (
-          <aside className="settings-preview-rail" aria-label="Live preview">
-            <div className="settings-preview-head">
-              <span>Live preview</span>
-              <IconButton label="Hide live preview" size="sm" onClick={() => setPreviewOpen(false)}>
-                <Icon as={PanelRightClose} size="xs" />
-              </IconButton>
-            </div>
-            <SettingsPreview state={state} />
-            <p className="preview-note">Preview reflects theme, accent, density, text size and glass settings.</p>
-          </aside>
-        ) : null}
+        </main>
+        {resetOpen ? <ConfirmationDialog title="Restore default settings?" description="Restore appearance, home/startup, sidebar, search, gesture and accessibility preferences." confirmLabel="Restore defaults"
+          onClose={() => setResetOpen(false)} onConfirm={reset}>
+          <p>Bookmarks, browsing history and saved sessions are kept.</p>
+        </ConfirmationDialog> : null}
       </div>
     </div>
   );

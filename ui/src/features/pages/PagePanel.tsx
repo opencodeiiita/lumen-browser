@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Database, Download, ExternalLink, Folder, Grid2X2, List, Loader2, Lock, Shield, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Download, ExternalLink, Folder, Grid2X2, List, Loader2, Trash2, Upload, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
-import { dataRangeOptions } from '../settings/settingsData';
+import { ConfirmationDialog } from './ConfirmationDialog';
+import { PrivacyContent } from './PrivacyContent';
+import { bookmarkHost, downloadLabels, downloadProgress, downloadStatus } from './libraryData';
 import { EmptyState } from './EmptyState';
 import { InternalPageShell, pageMeta } from './InternalPageShell';
-import { Button, Icon, IconButton, Modal, Picker, SegmentedControl, SettingsRow, Switch, TextField } from '../../ui';
+import { Button, Icon, IconButton, SegmentedControl, SettingsRow, Switch, TextField } from '../../ui';
 import { SettingCard } from '../settings/SettingsComponents';
 
 export function PagePanel({ state, bridge }: { state: BrowserState; bridge: BrowserBridge }) {
@@ -15,6 +17,11 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
   const [bookmarkFolder, setBookmarkFolder] = useState('all');
   const [bookmarkView, setBookmarkView] = useState<'grid' | 'list'>('grid');
   const [clearOpen, setClearOpen] = useState(false);
+  const [bookmarkToRemove, setBookmarkToRemove] = useState<NonNullable<BrowserState['bookmarks']>[number] | null>(null);
+  const [bookmarkImportError, setBookmarkImportError] = useState('');
+  useEffect(() => {
+    if (bookmarkFolder !== 'all' && !(state.bookmarks ?? []).some((item) => bookmarkHost(item.url) === bookmarkFolder)) setBookmarkFolder('all');
+  }, [bookmarkFolder, state.bookmarks]);
   const bookmarkFile = useRef<HTMLInputElement>(null);
   useEffect(() => setDownloadDirectory(state.downloadsDirectory ?? ''), [state.downloadsDirectory]);
   const page = state.panelPage ?? 'downloads';
@@ -41,7 +48,9 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
   const importBookmarks = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || file.size > 10_000_000) return;
+    if (!file) return;
+    setBookmarkImportError('');
+    if (file.size > 10_000_000) { setBookmarkImportError('Choose a bookmark export smaller than 10 MB.'); return; }
     try {
       const contents = await file.text();
       let rows: { title?: unknown; url?: unknown }[];
@@ -50,7 +59,7 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
         rows = [...document.querySelectorAll('a[href]')].map((anchor) => ({ title: anchor.textContent?.trim() || anchor.getAttribute('href'), url: anchor.getAttribute('href') }));
       } else {
         const parsed: unknown = JSON.parse(contents);
-        if (!Array.isArray(parsed)) return;
+        if (!Array.isArray(parsed)) { setBookmarkImportError('Choose a bookmark JSON or HTML export.'); return; }
         rows = parsed;
       }
       const items = rows.flatMap((row) => {
@@ -61,46 +70,49 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
           return [{ title: row.title, url: url.href, added_at: Date.now() }];
         } catch { return []; }
       });
-      bridge.dispatch({ type: 'importBookmarks', items });
-    } catch { /* Invalid bookmark export; keep current bookmarks intact. */ }
+      if (!items.length) { setBookmarkImportError('No readable web bookmarks were found. Existing bookmarks are kept.'); return; }
+      await bridge.dispatch({ type: 'importBookmarks', items });
+    } catch { setBookmarkImportError('The bookmark file could not be read. Choose a valid JSON or HTML export. Existing bookmarks are kept.'); }
   };
 
   const renderDownloads = (query: string) => {
-    const needle = query.toLowerCase();
+    const needle = query.trim().toLowerCase();
     const downloads = state.downloads.filter((item) => {
       if (needle && !item.name.toLowerCase().includes(needle)) return false;
-      if (downloadFilter === 'active') return item.status === 'downloading';
-      if (downloadFilter === 'complete') return item.status === 'complete';
-      if (downloadFilter === 'failed') return item.status === 'failed' || item.status === 'cancelled';
+      if (downloadFilter === 'active') return downloadStatus(item) === 'downloading';
+      if (downloadFilter === 'complete') return downloadStatus(item) === 'complete';
+      if (downloadFilter === 'failed') return downloadStatus(item) === 'failed' || downloadStatus(item) === 'cancelled';
       return true;
     });
     return (
       <div className="downloads-page">
         <div className="filter-bar">
-          {([
+          <div className="filter-choices" role="group" aria-label="Filter downloads">{([
             { value: 'all', label: 'All', count: state.downloads.length },
-            { value: 'active', label: 'Active', count: state.downloads.filter((item) => item.status === 'downloading').length },
-            { value: 'complete', label: 'Completed', count: state.downloads.filter((item) => item.status === 'complete').length },
-            { value: 'failed', label: 'Failed', count: state.downloads.filter((item) => item.status === 'failed' || item.status === 'cancelled').length },
+            { value: 'active', label: 'Active', count: state.downloads.filter((item) => downloadStatus(item) === 'downloading').length },
+            { value: 'complete', label: 'Completed', count: state.downloads.filter((item) => downloadStatus(item) === 'complete').length },
+            { value: 'failed', label: 'Failed / cancelled', count: state.downloads.filter((item) => downloadStatus(item) === 'failed' || downloadStatus(item) === 'cancelled').length },
           ] as const).map((filter) => (
             <button
               key={filter.value}
               type="button"
               className={`filter-chip${downloadFilter === filter.value ? ' active' : ''}`}
+              aria-pressed={downloadFilter === filter.value}
               onClick={() => setDownloadFilter(filter.value)}
             >
               {filter.label}<span>{filter.count}</span>
             </button>
-          ))}
+          ))}</div>
           <div className="filter-bar__spacer" />
           <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'chooseDownloadFolder' })}>Choose folder</Button>
           <Button variant="ghost" onClick={() => bridge.dispatch({ type: 'openDownloadsFolder' })}><Icon as={Folder} size="sm" /> Open folder</Button>
         </div>
+        <p className="library-result-summary" role="status">{downloads.length} of {state.downloads.length} downloads{needle ? ` matching “${query.trim()}”` : ''}</p>
         {downloads.length ? (
           <div className="download-cards">
             {downloads.map((item) => {
-              const progress = Math.round((item.progress ?? 0) * 100);
-              const status = item.status ?? 'downloading';
+              const progress = downloadProgress(item);
+              const status = downloadStatus(item);
               return (
                 <article key={item.id} className={`download-card${status === 'complete' ? ' complete' : ''}`}>
                   <span className={`download-card__icon download-card__icon--${status}`}>
@@ -108,7 +120,7 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
                   </span>
                   <div className="download-card__body">
                     <strong title={item.name}>{item.name}</strong>
-                    <small>{item.error || item.bytes || status}</small>
+                    <div className="download-meta"><span className="download-status">{downloadLabels[status]}{status === 'downloading' ? ` · ${progress}%` : ''}</span>{item.error || item.bytes ? <small>{item.error || item.bytes}</small> : null}</div>
                     {status === 'downloading' ? (
                       <div className="progress" role="progressbar" aria-label={`Downloading ${item.name}`} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
                         <span style={{ width: `${progress}%` }} />
@@ -116,17 +128,17 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
                     ) : null}
                   </div>
                   <div className="download-card__actions">
-                    {status === 'downloading' ? <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'cancelDownload', id: item.id })}>Cancel</Button> : null}
-                    {status === 'failed' ? <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'retryDownload', id: item.id })}>Retry</Button> : null}
-                    {status === 'complete' ? <><Button variant="secondary" onClick={() => bridge.dispatch({ type: 'openDownloadedFile', id: item.id })}>Open</Button><IconButton label="Show in folder" onClick={() => bridge.dispatch({ type: 'showDownloadFolder', id: item.id })}><Icon as={Folder} size="sm" /></IconButton></> : null}
-                    {status !== 'downloading' ? <IconButton label="Dismiss download" onClick={() => bridge.dispatch({ type: 'dismissDownload', id: item.id })}><Icon as={X} size="sm" /></IconButton> : null}
+                    {status === 'downloading' ? <Button variant="secondary" aria-label={`Cancel ${item.name}`} onClick={() => bridge.dispatch({ type: 'cancelDownload', id: item.id })}>Cancel</Button> : null}
+                    {status === 'failed' ? <Button variant="secondary" aria-label={`Retry ${item.name}`} onClick={() => bridge.dispatch({ type: 'retryDownload', id: item.id })}>Retry</Button> : null}
+                    {status === 'complete' ? <><Button variant="secondary" aria-label={`Open ${item.name}`} onClick={() => bridge.dispatch({ type: 'openDownloadedFile', id: item.id })}>Open</Button><IconButton label={`Show ${item.name} in folder`} onClick={() => bridge.dispatch({ type: 'showDownloadFolder', id: item.id })}><Icon as={Folder} size="sm" /></IconButton></> : null}
+                    {status !== 'downloading' ? <IconButton label={`Dismiss ${item.name}`} onClick={() => bridge.dispatch({ type: 'dismissDownload', id: item.id })}><Icon as={X} size="sm" /></IconButton> : null}
                   </div>
                 </article>
               );
             })}
           </div>
         ) : (
-          <EmptyState icon={<Icon as={Download} size="lg" />} title="Nothing here yet" description="Downloads you start will appear here with live progress." />
+          <EmptyState icon={<Icon as={Download} size="lg" />} title={needle ? 'No matching downloads' : downloadFilter === 'all' ? 'No downloads yet' : 'No downloads in this filter'} description={needle || downloadFilter !== 'all' ? 'Try another filename or choose All to see more downloads.' : 'Downloads you start will appear here with their status and progress.'} />
         )}
         <SettingCard title="Save location">
           <SettingsRow label="Download folder" description={state.downloadsDirectory || 'System Downloads folder'}>
@@ -141,7 +153,7 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
   };
 
   const renderHistory = (query: string) => {
-    const needle = query.toLowerCase();
+    const needle = query.trim().toLowerCase();
     const entries = (state.history ?? []).slice().reverse().filter((item) => !needle || `${item.title} ${item.url}`.toLowerCase().includes(needle));
     const groups = new Map<string, typeof entries>();
     const now = new Date();
@@ -161,12 +173,12 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
     return (
       <div className="history-page">
         <div className="filter-bar">
-          <span className="filter-summary">{entries.length} {entries.length === 1 ? 'page' : 'pages'}</span>
+          <span className="filter-summary" role="status">{entries.length} of {(state.history ?? []).length} pages{needle ? ` matching “${query.trim()}”` : ''}</span>
           <div className="filter-bar__spacer" />
-          <Button variant="secondary" disabled={!entries.length} onClick={() => setClearOpen(true)}><Icon as={Trash2} size="sm" /> Clear history</Button>
+          <Button variant="secondary" disabled={!(state.history ?? []).length} onClick={() => setClearOpen(true)}><Icon as={Trash2} size="sm" /> Clear all history…</Button>
         </div>
         {entries.length ? [...groups.entries()].map(([label, items]) => (
-          <section key={label} className="history-group">
+          <section key={label} className="history-group" aria-label={label}>
             <h2>{label}</h2>
             <div className="history-list">
               {items.map((item, index) => {
@@ -176,8 +188,8 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
                     <span className="history-item__time">{new Date(item.visited_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
                     <span className="history-item__icon">{host.slice(0, 1).toUpperCase()}</span>
                     <div className="history-item__text">
-                      <strong>{item.title || item.url}</strong>
-                      <small>{host}</small>
+                      <strong title={item.title || item.url}>{item.title || item.url}</strong>
+                      <small title={item.url}>{host}</small>
                     </div>
                     <div className="history-item__actions">
                       <IconButton label={`Open ${item.title || item.url}`} onClick={() => openUrl(item.url)}><Icon as={ArrowUpRight} size="sm" /></IconButton>
@@ -187,31 +199,19 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
               })}
             </div>
           </section>
-        )) : <EmptyState icon={<Icon as={Clock} size="lg" />} title="No history yet" description="Pages you visit will be grouped here by day." />}
-        {clearOpen ? (
-          <Modal label="Clear browsing history" onClose={() => setClearOpen(false)} width={460}>
-            <div className="ui-modal__header">
-              <div>
-                <span className="ui-modal__eyebrow">Privacy</span>
-                <h2 className="ui-modal__title">Clear history</h2>
-                <p className="ui-modal__description">Choose a range. This cannot be undone.</p>
-              </div>
-            </div>
-            <Picker label="Time range" value={dataRange} options={dataRangeOptions} onChange={setDataRange} />
-            <div className="modal-actions">
-              <Button variant="ghost" onClick={() => setClearOpen(false)}>Cancel</Button>
-              <Button variant="primary" onClick={() => { bridge.dispatch({ type: 'clearBrowsingData', range: dataRange }); setClearOpen(false); }}>Clear data</Button>
-            </div>
-          </Modal>
-        ) : null}
+        )) : <EmptyState icon={<Icon as={Clock} size="lg" />} title={needle ? 'No matching history' : 'No history yet'} description={needle ? 'Try another title or website address.' : 'Pages you visit will be grouped here by day.'} />}
+        {clearOpen ? <ConfirmationDialog title="Clear all history?" description="Remove all visited-page entries from this Lumen profile. This cannot be undone." confirmLabel="Clear all history"
+          onClose={() => setClearOpen(false)} onConfirm={() => bridge.dispatch({ type: 'clearHistory' })}>
+          <p>Cookies, website storage, bookmarks and downloaded files are kept.</p>
+        </ConfirmationDialog> : null}
       </div>
     );
   };
 
   const renderBookmarks = (query: string) => {
-    const needle = query.toLowerCase();
+    const needle = query.trim().toLowerCase();
     const all = state.bookmarks ?? [];
-    const folderFor = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'Other'; } };
+    const folderFor = bookmarkHost;
     const folders = [...new Set(all.map((item) => folderFor(item.url)))].sort();
     const items = all.filter((item) => (bookmarkFolder === 'all' || folderFor(item.url) === bookmarkFolder)
       && (!needle || `${item.title} ${item.url}`.toLowerCase().includes(needle)));
@@ -219,11 +219,11 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
       <div className="bookmarks-page">
         <div className="bookmark-layout">
           <aside className="folder-tree" aria-label="Bookmark folders">
-            <button type="button" className={`folder-row${bookmarkFolder === 'all' ? ' active' : ''}`} onClick={() => setBookmarkFolder('all')}>
+            <button type="button" className={`folder-row${bookmarkFolder === 'all' ? ' active' : ''}`} aria-pressed={bookmarkFolder === 'all'} onClick={() => setBookmarkFolder('all')}>
               <Icon as={Bookmark} size="sm" /><span>All bookmarks</span><b>{all.length}</b>
             </button>
             {folders.map((folder) => (
-              <button key={folder} type="button" className={`folder-row${bookmarkFolder === folder ? ' active' : ''}`} onClick={() => setBookmarkFolder(folder)}>
+              <button key={folder} type="button" className={`folder-row${bookmarkFolder === folder ? ' active' : ''}`} aria-pressed={bookmarkFolder === folder} title={folder} onClick={() => setBookmarkFolder(folder)}>
                 <Icon as={Folder} size="sm" /><span>{folder}</span><b>{all.filter((item) => folderFor(item.url) === folder).length}</b>
               </button>
             ))}
@@ -243,9 +243,11 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
               <div className="filter-bar__spacer" />
               <input ref={bookmarkFile} type="file" accept="application/json,.json,text/html,.html" hidden onChange={importBookmarks} />
               <Button variant="secondary" onClick={() => bookmarkFile.current?.click()}><Icon as={Upload} size="sm" /> Import</Button>
-              <Button variant="secondary" onClick={exportBookmarks}>Export JSON</Button>
-              <Button variant="ghost" onClick={exportBookmarksHtml}>Export HTML</Button>
+              <Button variant="secondary" disabled={!all.length} onClick={exportBookmarks}>Export JSON</Button>
+              <Button variant="ghost" disabled={!all.length} onClick={exportBookmarksHtml}>Export HTML</Button>
             </div>
+            <p className="library-result-summary" role="status">{items.length} of {all.length} bookmarks{needle ? ` matching “${query.trim()}”` : ''}</p>
+            {bookmarkImportError ? <p className="library-error" role="alert">{bookmarkImportError}</p> : null}
             {items.length ? (
               bookmarkView === 'grid' ? (
                 <div className="bookmark-grid">
@@ -258,7 +260,7 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
                       </div>
                       <div className="bookmark-card__actions">
                         <IconButton label={`Open ${item.title || item.url}`} onClick={() => openUrl(item.url)}><Icon as={ArrowUpRight} size="sm" /></IconButton>
-                        <IconButton label={`Remove ${item.title || item.url}`} onClick={() => bridge.dispatch({ type: 'removeBookmark', url: item.url })}><Icon as={X} size="sm" /></IconButton>
+                        <IconButton label={`Remove ${item.title || item.url}`} onClick={() => setBookmarkToRemove(item)}><Icon as={X} size="sm" /></IconButton>
                       </div>
                     </article>
                   ))}
@@ -268,78 +270,25 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
                   {items.map((item) => (
                     <div key={item.url} className="bookmark-row">
                       <span className="bookmark-row__icon">{folderFor(item.url).slice(0, 1).toUpperCase()}</span>
-                      <div className="bookmark-row__text"><strong>{item.title || item.url}</strong><small>{item.url}</small></div>
-                      <Button variant="ghost" onClick={() => openUrl(item.url)}><Icon as={ExternalLink} size="sm" /> Open</Button>
-                      <Button variant="ghost" onClick={() => bridge.dispatch({ type: 'removeBookmark', url: item.url })}>Remove</Button>
+                      <div className="bookmark-row__text"><strong title={item.title || item.url}>{item.title || item.url}</strong><small title={item.url}>{item.url}</small></div>
+                      <Button variant="ghost" aria-label={`Open ${item.title || item.url}`} onClick={() => openUrl(item.url)}><Icon as={ExternalLink} size="sm" /> Open</Button>
+                      <Button variant="ghost" aria-label={`Remove ${item.title || item.url}`} onClick={() => setBookmarkToRemove(item)}>Remove</Button>
                     </div>
                   ))}
                 </div>
               )
-            ) : <EmptyState icon={<Icon as={Bookmark} size="lg" />} title="No bookmarks here" description="Press Ctrl+D on a page, or import a bookmark file." />}
+            ) : <EmptyState icon={<Icon as={Bookmark} size="lg" />} title={needle || bookmarkFolder !== 'all' ? 'No matching bookmarks' : 'No bookmarks yet'} description={needle || bookmarkFolder !== 'all' ? 'Try another search or choose All bookmarks.' : 'Press Ctrl+D on a page, or import a bookmark export.'} />}
           </div>
         </div>
+        {bookmarkToRemove ? <ConfirmationDialog title="Remove bookmark?" description="Remove this saved link from Lumen." confirmLabel="Remove bookmark"
+          onClose={() => setBookmarkToRemove(null)} onConfirm={() => bridge.dispatch({ type: 'removeBookmark', url: bookmarkToRemove.url })}>
+          <strong>{bookmarkToRemove.title || bookmarkToRemove.url}</strong><p>{bookmarkToRemove.url}</p>
+        </ConfirmationDialog> : null}
       </div>
     );
   };
 
-  const renderPrivacyPage = (query: string) => {
-    const needle = query.toLowerCase();
-    const permissions = (['camera', 'microphone', 'location', 'notifications'] as const).filter((permission) => !needle || permission.includes(needle));
-    return (
-      <div className="privacy-page">
-        <div className="stat-grid">
-          <div className="stat-card stat-card--accent">
-            <span className="stat-card__icon"><Icon as={ShieldCheck} size="md" /></span>
-            <div><small>Protection</small><strong>{state.protectionEnabled ? 'Active' : 'Paused'}</strong></div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-card__icon"><Icon as={Shield} size="md" /></span>
-            <div><small>Trackers blocked</small><strong>{state.engine.trackerCount ?? '—'}</strong></div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-card__icon"><Icon as={Lock} size="md" /></span>
-            <div><small>Sandboxed renderer</small><strong>{state.engine.sandbox ? 'On' : 'Unavailable'}</strong></div>
-          </div>
-          <div className="stat-card">
-            <span className="stat-card__icon"><Icon as={Database} size="md" /></span>
-            <div><small>Active site</small><strong>{state.activeSite ?? 'None'}</strong></div>
-          </div>
-        </div>
-        <SettingCard title="Protection" description="Filtering applies to eligible pages as they load.">
-          <SettingsRow label="Tracking protection">
-            <Switch checked={!!state.protectionEnabled} onChange={(enabled) => bridge.dispatch({ type: 'setProtectionEnabled', enabled })} label="Tracking protection" />
-          </SettingsRow>
-          {state.activeSite ? (
-            <SettingsRow label={`Exception for ${state.activeSite}`} description="Disable filtering for this site only.">
-              <Switch checked={!!state.protectionExceptions?.includes(state.activeSite)} onChange={(enabled) => bridge.dispatch({ type: 'setSiteProtectionException', site: state.activeSite!, enabled })} label="Disable protection for this site" />
-            </SettingsRow>
-          ) : null}
-        </SettingCard>
-        {permissions.length ? (
-          <SettingCard title="Site permissions" description={state.activeSite ? `Permissions for ${state.activeSite}.` : 'Open a site to manage its permissions.'}>
-            {state.activeSite ? permissions.map((permission) => {
-              const allowed = !!state.sitePermissions?.some((item) => item.site === state.activeSite && item.permission === permission && item.allowed);
-              const label = permission[0].toUpperCase() + permission.slice(1);
-              return (
-                <SettingsRow key={permission} label={label}>
-                  <Switch checked={allowed} onChange={(enabled) => bridge.dispatch({ type: 'setSitePermission', site: state.activeSite!, permission, allowed: enabled })} label={`${label} for ${state.activeSite}`} />
-                </SettingsRow>
-              );
-            }) : <p className="inline-empty">No active site.</p>}
-          </SettingCard>
-        ) : null}
-        <SettingCard title="Browsing data">
-          <SettingsRow label="Clear browsing data" description="History, cookies, site storage and cached files.">
-            <Picker label="Time range" value={dataRange} options={dataRangeOptions} onChange={setDataRange} />
-            <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'clearBrowsingData', range: dataRange })}>Clear data</Button>
-          </SettingsRow>
-          <SettingsRow label="Site data" description="Inspect and clear stored data for websites.">
-            <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'openSiteData' })}>Inspect site data</Button>
-          </SettingsRow>
-        </SettingCard>
-      </div>
-    );
-  };
+  const renderPrivacyPage = (query: string) => <PrivacyContent state={state} bridge={bridge} query={query} range={dataRange} onRangeChange={setDataRange} />;
 
   return (
     <InternalPageShell key={page} state={state} bridge={bridge} page={page} title={meta.title} description={meta.description}>
