@@ -5,6 +5,7 @@
 @import './styles/palette.css';
 @import './styles/motion-preferences.css';
 @import './styles/theme-overrides.css';
+@import './styles/unified-chrome.css';
 @import './styles/settings.css';
 @import './styles/bookmarks.css';
 @import './styles/downloads.css';

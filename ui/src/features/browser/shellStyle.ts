@@ -10,6 +10,10 @@ export function shellStyle(state: BrowserState): CSSProperties {
   const radius = state.cornerRadius ?? 10;
   return {
     ...accentStyle(state.accent),
+    '--sidebar-width': `${state.sidebarWidth ?? 240}px`,
+    '--sidebar-rail-width': `${state.sidebarCollapsedWidth ?? 52}px`,
+    // Match native_chrome::toolbar_height: the native WebView cannot grow itself.
+    '--toolbar-height': `${state.textSize === 'large' ? 46 : state.density === 'compact' ? 38 : 44}px`,
     '--corner-tl': `${(state.cornerTopLeft ?? true) ? radius : 0}px`,
     '--corner-tr': `${(state.cornerTopRight ?? true) ? radius : 0}px`,
     '--corner-bl': `${(state.cornerBottomLeft ?? false) ? radius : 0}px`,

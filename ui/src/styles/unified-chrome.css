@@ -1,0 +1,408 @@
+/* Shared presentation for the native WebViews and the standalone browser shell. */
+.browser-shell,
+.chrome-sidebar,
+.chrome-toolbar {
+  --chrome-control: var(--control-lg);
+  --chrome-icon: var(--icon-md);
+  --chrome-radius: var(--radius-md);
+  --chrome-focus-width: 2px;
+}
+
+.browser-shell { color: var(--text-primary); }
+
+.browser-shell.strong-focus,
+.chrome-sidebar.strong-focus,
+.chrome-toolbar.strong-focus {
+  --chrome-focus-width: 3px;
+}
+
+.chrome-sidebar,
+.chrome-toolbar {
+  color: var(--text-primary);
+  background: var(--bg-chrome);
+  font: var(--weight-regular) var(--text-md) / var(--leading-body) var(--font-sans);
+}
+
+.chrome-sidebar.translucent,
+.chrome-toolbar.translucent {
+  background: var(--bg-translucent);
+}
+
+.chrome-sidebar {
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-2);
+}
+
+.sidebar-right .sidebar {
+  border-right: 0;
+  border-left: 1px solid var(--border-hairline);
+}
+
+.chrome-sidebar .brand,
+.chrome-sidebar .sidebar-heading {
+  min-width: 0;
+  min-height: var(--toolbar-height);
+  flex-shrink: 0;
+  gap: var(--space-1);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.chrome-sidebar .section-label,
+.chrome-sidebar .pinned-heading {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.chrome-sidebar .tab-list {
+  min-width: 0;
+  gap: var(--space-1);
+  overflow-x: hidden;
+  scrollbar-width: thin;
+}
+
+.chrome-sidebar .tab-item {
+  flex-shrink: 0;
+  min-width: 0;
+  min-height: var(--chrome-control);
+  padding: 0;
+  border-radius: var(--chrome-radius);
+}
+
+.chrome-sidebar .tab-main {
+  min-height: var(--chrome-control);
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: inherit;
+}
+
+.chrome-sidebar .tab-item.active {
+  background: var(--bg-selected);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.chrome-sidebar .tab-item.active::before {
+  position: absolute;
+  inset: var(--space-2) auto var(--space-2) 0;
+  width: 3px;
+  content: '';
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+.sidebar-right .tab-item.active::before {
+  right: 0;
+  left: auto;
+}
+
+.chrome-sidebar .tab-main[aria-current='page'] {
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+}
+
+.chrome-sidebar .favicon,
+.chrome-sidebar .favicon img,
+.chrome-sidebar .favicon-fallback {
+  flex: 0 0 var(--chrome-icon);
+  width: var(--chrome-icon);
+  height: var(--chrome-icon);
+  border-radius: var(--radius-xs);
+}
+
+.chrome-sidebar .favicon img {
+  object-fit: contain;
+}
+
+.chrome-sidebar .favicon-fallback {
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  background: var(--bg-control-active);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}
+
+.chrome-sidebar :is(.ui-icon-button, .ui-list-row.essential, .footer-action, .workspace),
+.chrome-toolbar .ui-icon-button {
+  min-height: var(--chrome-control);
+  border-radius: var(--chrome-radius);
+}
+
+.chrome-sidebar .ui-icon-button,
+.chrome-toolbar .ui-icon-button {
+  flex-shrink: 0;
+  width: var(--chrome-control);
+  height: var(--chrome-control);
+}
+
+.chrome-sidebar .tab-close,
+.chrome-sidebar .tab-menu-trigger {
+  width: var(--control-sm);
+  min-height: var(--control-sm);
+  height: var(--control-sm);
+}
+
+.chrome-sidebar:not(.sidebar-collapsed) .tab-menu-trigger {
+  opacity: 0;
+}
+
+.chrome-sidebar .tab-item:hover .tab-menu-trigger,
+.chrome-sidebar .tab-item:focus-within .tab-menu-trigger {
+  opacity: 1;
+}
+
+.chrome-sidebar .workspace,
+.chrome-sidebar .footer-action {
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+}
+
+.chrome-sidebar .workspace-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chrome-sidebar :is(button, input):focus-visible,
+.chrome-toolbar :is(button, input):focus-visible {
+  outline: var(--chrome-focus-width) solid var(--focus-color);
+  outline-offset: -2px;
+}
+
+.chrome-sidebar :is(button, .tab-item),
+.chrome-toolbar :is(button, .omnibox) {
+  transition: color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.chrome-toolbar {
+  gap: var(--space-1);
+  min-height: var(--toolbar-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.chrome-toolbar .toolbar-nav {
+  gap: 0;
+}
+
+.chrome-toolbar .window-controls-box {
+  height: var(--chrome-control);
+  margin-right: var(--space-1);
+  padding: 2px;
+  border-color: var(--border-hairline);
+  background: transparent;
+  border-radius: var(--chrome-radius);
+}
+
+.chrome-toolbar .ui-icon-button.window-control-button {
+  width: max(24px, calc(var(--chrome-control) - 8px));
+  min-height: max(24px, calc(var(--chrome-control) - 8px));
+  height: max(24px, calc(var(--chrome-control) - 8px));
+  border-radius: var(--radius-sm);
+}
+
+.chrome-toolbar .toolbar-address {
+  position: relative;
+  min-width: 80px;
+}
+
+.chrome-toolbar .ui-field.omnibox {
+  min-height: var(--chrome-control);
+  height: var(--chrome-control);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--chrome-radius);
+  background: var(--bg-control);
+  box-shadow: none;
+}
+
+.chrome-toolbar .ui-field.omnibox:hover {
+  background: var(--bg-control-hover);
+  border-color: var(--border-strong);
+}
+
+.chrome-toolbar .ui-field.omnibox:focus-within {
+  border-color: var(--focus-color);
+  background: var(--bg-elevated);
+  box-shadow: inset 0 0 0 calc(var(--chrome-focus-width) - 1px) var(--focus-color);
+}
+
+.chrome-toolbar .omnibox .ui-field__input {
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+}
+
+.chrome-toolbar .omnibox .ui-field__input:focus {
+  outline: 0;
+  text-overflow: clip;
+}
+
+.chrome-toolbar .ui-icon-button:disabled {
+  opacity: 1;
+  color: var(--text-disabled);
+  background: transparent;
+  box-shadow: none;
+}
+
+.chrome-toolbar .toolbar-address[aria-busy='true']::after {
+  position: absolute;
+  inset: auto var(--space-2) 0;
+  height: 2px;
+  content: '';
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+.chrome-tab-spinner {
+  color: var(--accent);
+  animation: chrome-tab-spin 900ms linear infinite;
+}
+
+@keyframes chrome-tab-spin {
+  to { transform: rotate(1turn); }
+}
+
+/* Labels stay in accessible names; only the icon occupies a collapsed rail. */
+.chrome-sidebar.sidebar-collapsed {
+  flex-basis: var(--sidebar-rail-width, 52px);
+  width: var(--sidebar-rail-width, 52px);
+  align-items: center;
+  padding: var(--space-2) 0;
+}
+
+.native-sidebar.chrome-sidebar.sidebar-collapsed {
+  flex-basis: 100%;
+  width: 100%;
+}
+
+.chrome-sidebar.sidebar-collapsed :is(.brand, .sidebar-heading) {
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: var(--chrome-control);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.chrome-sidebar.sidebar-collapsed .brand > svg,
+.chrome-sidebar.sidebar-collapsed .brand > span,
+.chrome-sidebar.sidebar-collapsed .sidebar-heading > span,
+.chrome-sidebar.sidebar-collapsed :is(.section-label, .tab-title, .tab-group-heading, .tab-close, .tab-menu-trigger, .ui-list-row__text),
+.chrome-sidebar.sidebar-collapsed .footer-action :is(span, b),
+.chrome-sidebar.sidebar-collapsed .workspace :is(.workspace-name, svg) {
+  display: none;
+}
+
+.chrome-sidebar.sidebar-collapsed :is(.tab-list, .tab-group, .sidebar-footer, .essentials, .section-row) {
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+}
+
+.chrome-sidebar.sidebar-collapsed :is(.tab-item, .tab-main, .essential, .footer-action, .workspace) {
+  justify-content: center;
+  flex: 0 0 var(--chrome-control);
+  width: var(--chrome-control);
+  max-width: 100%;
+  min-width: 0;
+  height: var(--chrome-control);
+  margin: 0 auto;
+  padding: 0;
+}
+
+.chrome-sidebar.sidebar-collapsed :is(.rail-toggle, .section-row > button) {
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.chrome-sidebar.sidebar-collapsed .tab-main { position: relative; }
+.chrome-sidebar.sidebar-collapsed .tab-main > svg { display: none; }
+.chrome-sidebar.sidebar-collapsed .pin-marker {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 9px;
+  line-height: 1;
+}
+.chrome-sidebar.sidebar-collapsed .unread-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}
+
+@media (max-width: 700px) {
+  .browser-shell .sidebar {
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+  }
+  .browser-shell .sidebar .brand > :is(svg, span),
+  .browser-shell .sidebar :is(.section-label, .tab-title, .tab-close, .tab-menu-trigger, .ui-list-row__text),
+  .browser-shell .sidebar .footer-action :is(span, b),
+  .browser-shell .sidebar .workspace :is(.workspace-name, svg) {
+    display: none;
+  }
+  .browser-shell .sidebar :is(.brand, .tab-list, .essentials, .section-row, .sidebar-footer) {
+    min-width: 0;
+    width: 100%;
+    align-items: center;
+  }
+  .browser-shell .sidebar .brand {
+    min-height: var(--chrome-control);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .browser-shell .sidebar :is(.tab-item, .tab-main, .essential, .workspace, .footer-action) {
+    justify-content: center;
+    width: var(--chrome-control);
+    max-width: 100%;
+    min-width: 0;
+    padding: 0;
+    margin-inline: auto;
+  }
+  .browser-shell .sidebar .rail-toggle { margin-inline: auto; }
+  .browser-shell .sidebar .tab-main { position: relative; }
+  .browser-shell .sidebar .tab-main > svg { display: none; }
+  .browser-shell .sidebar .pin-marker {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    font-size: 9px;
+    line-height: 1;
+  }
+  .browser-shell .sidebar .unread-dot {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+  }
+}
+
+@media (max-width: 480px) {
+  .chrome-toolbar { --chrome-control: var(--control-md); }
+  .browser-shell .chrome-toolbar {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: var(--space-1);
+    padding: var(--space-1);
+  }
+  .browser-shell .chrome-toolbar .toolbar-address {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .browser-shell .omnibox-popover {
+    inset: 84px var(--space-1) auto;
+  }
+}
+
+.reduce-motion .chrome-tab-spinner { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chrome-tab-spinner { animation: none; }
+}

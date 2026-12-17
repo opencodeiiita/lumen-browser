@@ -21,28 +21,13 @@
 
 .sidebar {
   display: flex;
-  flex: 0 0 240px;
+  flex: 0 0 var(--sidebar-width, 240px);
   flex-direction: column;
   gap: var(--space-4);
-  width: 240px;
+  width: var(--sidebar-width, 240px);
   padding: var(--space-3) var(--space-2) var(--space-2);
   border-right: 1px solid var(--border-hairline);
   transition: width var(--motion-base) var(--ease-standard);
-}
-
-.sidebar.collapsed {
-  flex-basis: 52px;
-  width: 52px;
-}
-
-.sidebar.collapsed span,
-.sidebar.collapsed .section-label,
-.sidebar.collapsed .workspace svg,
-.sidebar.collapsed .footer-action span,
-.sidebar.collapsed .footer-action b,
-.sidebar.collapsed .tab-menu-trigger,
-.sidebar.collapsed .tab-close {
-  display: none;
 }
 
 .brand,

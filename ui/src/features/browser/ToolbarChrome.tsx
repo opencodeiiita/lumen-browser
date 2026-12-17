@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Ellipsis, Lock, Minus, RotateCw, Square, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ellipsis, Lock, RotateCw, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission, looksLikeSearchQuery } from '../../addressSubmission';
 import { SearchEngineIcon, matchSearchEngine } from './SearchEngineIcon';
 import { shellClasses, shellStyle } from './shellStyle';
 import { Icon, IconButton, TextField } from '../../ui';
+import { WindowControls } from './WindowControls';
 
 export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: BrowserBridge }) {
   const active = state.tabs.find((tab) => tab.active) ?? state.tabs[0];
@@ -32,17 +33,18 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
       inputRef.current?.select();
       selectAfterValueCommit.current = false;
     }
-  }, [value]);
+  }, [value, editing]);
   useEffect(() => {
     const trustedWindow = window as Window & { __lumenFocusAddress?: () => void };
     const focusAddress = () => {
       const input = inputRef.current;
       if (!input) return;
+      const address = editingAddress.current ? input.value : active.url;
       editingAddress.current = true;
       setEditing(true);
-      if (input.value !== active.url) {
+      if (input.value !== address) {
         selectAfterValueCommit.current = true;
-        setValue(active.url);
+        setValue(address);
       }
       input.focus();
       if (!selectAfterValueCommit.current) input.select();
@@ -62,12 +64,18 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
   }, [active.url]);
   const classes = shellClasses(
     state,
-    `native-toolbar${state.minimalChrome ? ' address-auto-hide' : ''}${state.transparency ? ' translucent' : ''}${revealed || state.toolbarRevealed ? ' revealed' : ''}`,
+    `native-toolbar chrome-toolbar${state.minimalChrome ? ' address-auto-hide' : ''}${state.transparency ? ' translucent' : ''}${revealed || state.toolbarRevealed || editing ? ' revealed' : ''}`,
   );
   return (
     <div
       className={classes}
       style={shellStyle(state)}
+      onFocusCapture={() => bridge.dispatch({ type: 'setChromeFocus', focused: true })}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          bridge.dispatch({ type: 'setChromeFocus', focused: false });
+        }
+      }}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const target = event.target as HTMLElement | null;
@@ -83,17 +91,7 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
         bridge.dispatch({ type: 'setChromeHover', area: 'toolbar', hovered: false });
       }}
     >
-      <div className="window-controls-box" role="group" aria-label="Window controls">
-        <IconButton label="Close window" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowClose' })}>
-          <Icon as={X} size="sm" />
-        </IconButton>
-        <IconButton label="Minimize" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMinimize' })}>
-          <Icon as={Minus} size="sm" />
-        </IconButton>
-        <IconButton label="Maximize or restore" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMaximize' })}>
-          <Icon as={Square} size="xs" />
-        </IconButton>
-      </div>
+      <WindowControls bridge={bridge} />
       <div className="toolbar-nav" role="group" aria-label="Navigation">
         <IconButton label="Back" variant="toolbar" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
           <Icon as={ChevronLeft} />
@@ -111,6 +109,7 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
       </div>
       <form
         className="toolbar-address"
+        aria-busy={state.isLoading || undefined}
         onSubmit={(event) => {
           event.preventDefault();
           submit();
@@ -118,19 +117,17 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
       >
         <TextField
           inputRef={inputRef}
-          value={value}
+          value={editing ? value : active.host || active.url}
           onChange={(event) => setValue(event.target.value)}
           onFocus={() => {
             editingAddress.current = true;
-      setEditing(true);
             setEditing(true);
-            bridge.dispatch({ type: 'setChromeFocus', focused: true });
+            setValue(active.url);
           }}
           onBlur={() => {
             editingAddress.current = false;
             setEditing(false);
             setValue(active.url);
-            bridge.dispatch({ type: 'setChromeFocus', focused: false });
           }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {

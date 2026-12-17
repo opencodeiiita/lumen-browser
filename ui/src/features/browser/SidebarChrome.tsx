@@ -13,7 +13,7 @@ export function SidebarChrome({ state, bridge }: { state: BrowserState; bridge: 
   const topFlush = !!state.minimalChrome && !state.toolbarRevealed;
   const shellClass = shellClasses(
     state,
-    `native-sidebar${state.transparency ? ' translucent' : ''}${state.sidebarSide === 'right' ? ' sidebar-right' : ''}${rail ? ' sidebar-collapsed' : ''}${topFlush ? ' top-flush' : ''}`,
+    `native-sidebar chrome-sidebar${state.transparency ? ' translucent' : ''}${state.sidebarSide === 'right' ? ' sidebar-right' : ''}${rail ? ' sidebar-collapsed' : ''}${topFlush ? ' top-flush' : ''}`,
   );
   const workspace = state.workspaces.find((item) => item.id === state.activeWorkspaceId)?.name ?? 'Research';
   const renderTab = (tab: BrowserTab) => (
@@ -31,6 +31,8 @@ export function SidebarChrome({ state, bridge }: { state: BrowserState; bridge: 
   return (
     <div
       className={shellClass}
+      role="complementary"
+      aria-label="Tabs and browser navigation"
       style={shellStyle(state)}
       onPointerEnter={() => bridge.dispatch({ type: 'setChromeHover', area: 'sidebar', hovered: true })}
       onPointerLeave={() => bridge.dispatch({ type: 'setChromeHover', area: 'sidebar', hovered: false })}
@@ -71,11 +73,11 @@ export function SidebarChrome({ state, bridge }: { state: BrowserState; bridge: 
               <span>{collapsedGroups.includes(group) ? '▸' : '▾'}</span>
               {group}
             </button>
-            {!collapsedGroups.includes(group) && tabs.filter((tab) => !tab.pinned && tab.group === group).map(renderTab)}
+            {(rail || !collapsedGroups.includes(group)) && tabs.filter((tab) => !tab.pinned && tab.group === group).map(renderTab)}
           </section>
         ))}
       </div>
-      <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
+      <Button variant="ghost" className="footer-action" aria-label="Downloads" title="Downloads" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
         <Icon as={Download} size="sm" />
         <span>Downloads</span>
         {state.downloads.length > 0 ? <b>{state.downloads.filter((item) => item.status === 'downloading').length || state.downloads.length}</b> : null}

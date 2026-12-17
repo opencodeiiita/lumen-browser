@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission } from '../../addressSubmission';
@@ -7,6 +7,7 @@ import { CommandPalette, DownloadsPill } from './BrowserOverlays';
 import { shellClasses, shellStyle } from './shellStyle';
 import { SidebarChrome } from './SidebarChrome';
 import { ToolbarChrome } from './ToolbarChrome';
+import { WindowControls } from './WindowControls';
 import { SettingsChrome } from '../settings/SettingsChrome';
 import { PagePanel } from '../pages/PagePanel';
 import { Button, Icon, IconButton, ListRow, MenuItem, MenuLabel, Popover, TextField } from '../../ui';
@@ -29,6 +30,13 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectAddressAfterCommit = useRef(false);
+  useLayoutEffect(() => {
+    if (focused && selectAddressAfterCommit.current) {
+      inputRef.current?.select();
+      selectAddressAfterCommit.current = false;
+    }
+  }, [focused, omnibox]);
   useEffect(() => { bridge.getState().then(setState); return bridge.subscribe(setState); }, [bridge]);
   useEffect(() => {
     const shellWindow = window as Window & { __lumenOpenPalette?: () => void };
@@ -43,16 +51,24 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
         inputRef.current?.blur();
         return;
       }
-      const target = event.target;
-      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
       const shortcuts = state?.keyboardShortcuts;
       const matches = (key: keyof NonNullable<BrowserState['keyboardShortcuts']>, fallback: string) => matchesShortcut(event, shortcuts?.[key], fallback);
       if (matches('focusAddress', 'Ctrl+L')) {
         event.preventDefault();
+        const active = state?.tabs.find((tab) => tab.active) ?? state?.tabs[0];
+        if (!active) return;
+        const input = inputRef.current;
+        const address = document.activeElement === input ? input?.value ?? active.url : active.url;
+        setOmnibox(address);
+        selectAddressAfterCommit.current = input?.value !== address;
         setFocused(true);
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      } else if (matches('commandPalette', 'Ctrl+K')) {
+        input?.focus();
+        if (!selectAddressAfterCommit.current) input?.select();
+        return;
+      }
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      if (matches('commandPalette', 'Ctrl+K')) {
         event.preventDefault();
         setPalette(true);
       } else if (matches('newTab', 'Ctrl+T')) {
@@ -89,7 +105,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
       className={shellClasses(state, `browser-shell layout-${state.layout} sidebar-${state.sidebarSide}`)}
       style={shellStyle(state)}
     >
-      <aside className={`sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}`}>
+      <aside className={`sidebar chrome-sidebar ${state.sidebarCollapsed ? 'sidebar-collapsed' : ''}`} aria-label="Tabs and browser navigation">
         <div className="brand">
           <Icon as={Route} />
           <span>Lumen</span>
@@ -104,7 +120,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
         <div className="essentials">
           <div className="section-label">Essentials</div>
           {['GitHub', 'Mail', 'Docs', 'Localhost'].map((item) => (
-            <ListRow key={item} className="essential" icon={<Icon as={Globe} size="sm" />} title={item} />
+            <ListRow key={item} className="essential" aria-label={item} title={item} icon={<Icon as={Globe} size="sm" />} />
           ))}
         </div>
         <div className="tab-list">
@@ -125,42 +141,40 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           ))}
         </div>
         <div className="sidebar-footer">
-          <Button variant="ghost" className="workspace">
-            <span className="workspace-dot" />
-            {state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}
+          <Button variant="ghost" className="workspace" aria-label={`Workspace: ${state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}`}>
+            <span className="workspace-dot" aria-hidden="true" />
+            <span className="workspace-name">{state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId)?.name}</span>
             <Icon as={Ellipsis} size="sm" />
           </Button>
-          <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
+          <Button variant="ghost" className="footer-action" aria-label="Downloads" title="Downloads" onClick={() => bridge.dispatch({ type: 'openDownloads' })}>
             <Icon as={Download} size="sm" />
             <span>Downloads</span>
             {state.downloads.length > 0 ? <b>1</b> : null}
           </Button>
-          <Button variant="ghost" className="footer-action" onClick={() => bridge.dispatch({ type: 'openSettings' })}>
+          <Button variant="ghost" className="footer-action" aria-label="Settings" title="Settings" onClick={() => bridge.dispatch({ type: 'openSettings' })}>
             <Icon as={Settings} size="sm" />
             <span>Settings</span>
           </Button>
         </div>
       </aside>
       <main className="main-pane">
-        <header className="toolbar">
-          <div className="window-controls" aria-label="Window controls">
-            <button className="traffic close" aria-label="Close window" />
-            <button className="traffic minimize" aria-label="Minimize window" />
-            <button className="traffic maximize" aria-label="Maximize window" />
+        <header className="toolbar chrome-toolbar">
+          <WindowControls bridge={bridge} />
+          <div className="toolbar-nav" role="group" aria-label="Navigation">
+            <IconButton label="Back" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
+              <Icon as={ChevronLeft} />
+            </IconButton>
+            <IconButton label="Forward" disabled={!state.canForward} onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}>
+              <Icon as={ChevronRight} />
+            </IconButton>
+            <IconButton
+              label={state.isLoading ? 'Stop' : 'Reload'}
+              onClick={() => bridge.dispatch({ type: state.isLoading ? 'stop' : 'reload', id: active.id } as never)}
+            >
+              {state.isLoading ? <Icon as={X} /> : <Icon as={RotateCw} />}
+            </IconButton>
           </div>
-          <IconButton label="Back" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
-            <Icon as={ChevronLeft} />
-          </IconButton>
-          <IconButton label="Forward" disabled={!state.canForward} onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}>
-            <Icon as={ChevronRight} />
-          </IconButton>
-          <IconButton
-            label={state.isLoading ? 'Stop' : 'Reload'}
-            onClick={() => bridge.dispatch({ type: state.isLoading ? 'stop' : 'reload', id: active.id } as never)}
-          >
-            {state.isLoading ? <Icon as={X} /> : <Icon as={RotateCw} />}
-          </IconButton>
-          <form className="toolbar-address" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+          <form className="toolbar-address" aria-busy={state.isLoading || undefined} onSubmit={(event) => { event.preventDefault(); submit(); }}>
             <TextField
               inputRef={inputRef}
               value={focused ? omnibox : active.host || active.url}
