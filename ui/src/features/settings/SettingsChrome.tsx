@@ -1,14 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { Check, ChevronRight, Database, Download, Lock, Monitor, Moon, Plus, RefreshCw, Route, Search, Settings, Shield, PanelRightClose, PanelRightOpen, ShieldCheck, SlidersHorizontal, Sun, Upload, X } from 'lucide-react';
+import { Check, ChevronRight, Database, Download, Lock, Monitor, Moon, Plus, RefreshCw, Route, Search, Shield, PanelRightClose, PanelRightOpen, ShieldCheck, SlidersHorizontal, Sun, Upload, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { DEFAULT_SEARCH_PROVIDER } from '../../addressSubmission';
 import { shellClasses, shellStyle } from '../browser/shellStyle';
 import { SearchEngineIcon, searchEngines } from '../browser/SearchEngineIcon';
-import { Button, ColorPicker, Icon, IconButton, Picker, SegmentedControl, SettingsRow, Stepper, Switch, TextField } from '../../ui';
-import { builtInWallpapers, dataRangeOptions, densityOptions, homeDisplayOptions, keyboardShortcutRows, layoutOptions, settingsSearchEntries, settingsSections, sideOptions, startupOptions, textSizeOptions, textSizeSteps, themeOptions, type SettingsSectionId } from './settingsData';
+import { Button, ColorPicker, Icon, IconButton, Modal, Picker, SegmentedControl, SettingsRow, Stepper, Switch, TextField } from '../../ui';
+import { builtInWallpapers, dataRangeOptions, homeDisplayOptions, keyboardShortcutRows, layoutOptions, settingsSearchEntries, settingsSections, sideOptions, startupOptions, type SettingsSectionId } from './settingsData';
 import { SettingCard, SettingsPreview, ShortcutRecorder, TextSizeStepper } from './SettingsComponents';
-import { InternalPageShell, PageTabs, pageMeta } from '../pages/InternalPageShell';
+import { PageTabs, pageMeta } from '../pages/InternalPageShell';
+
+const rangeLabels: Record<'hour' | 'day' | 'week' | 'month' | 'all', string> = {
+  hour: 'the last hour',
+  day: 'the last 24 hours',
+  week: 'the last 7 days',
+  month: 'the last 30 days',
+  all: 'all time',
+};
 
 export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge: BrowserBridge }) {
   const initialSection = new URLSearchParams(window.location.search).get('section');
@@ -20,32 +28,51 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
   const [shortcutSearch, setShortcutSearch] = useState('');
   const [sessionName, setSessionName] = useState('');
   const [dataRange, setDataRange] = useState<'hour' | 'day' | 'week' | 'month' | 'all'>('all');
+  const [clearDataOpen, setClearDataOpen] = useState(false);
+  const [resetDefaultsOpen, setResetDefaultsOpen] = useState(false);
   const settingsFile = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const currentProvider = state.searchProvider ?? DEFAULT_SEARCH_PROVIDER;
   const isPresetProvider = searchEngines.some((engine) => engine.url === currentProvider);
   const [customSearchEnabled, setCustomSearchEnabled] = useState(!isPresetProvider);
   const [customProvider, setCustomProvider] = useState(currentProvider);
-  const customInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     setCustomProvider(currentProvider);
     if (!searchEngines.some((engine) => engine.url === currentProvider)) setCustomSearchEnabled(true);
   }, [currentProvider]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !(event.target instanceof HTMLInputElement)) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        bridge.dispatch({ type: 'closeSettings' });
+        searchRef.current?.focus();
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (clearDataOpen || resetDefaultsOpen) return;
+        if (query) {
+          event.preventDefault();
+          setQuery('');
+          return;
+        }
+        if (!(event.target instanceof HTMLInputElement)) {
+          event.preventDefault();
+          bridge.dispatch({ type: 'closeSettings' });
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [bridge]);
+  }, [bridge, clearDataOpen, query, resetDefaultsOpen]);
+
   const set = (key: string, value: string | number | boolean) => bridge.dispatch({ type: 'setPreference', key, value });
   const portableSettings = {
     theme: state.theme, accent: state.accent, density: state.density, textSize: state.textSize ?? 'default',
     reduceMotion: !!state.reduceMotion, highContrast: !!state.highContrast, strongFocus: !!state.strongFocus, layout: state.layout,
     sidebarSide: state.sidebarSide, restoreTabs: state.restoreTabs ?? true, searchProvider: currentProvider,
   };
+
   const exportSettings = () => {
     const blob = new Blob([JSON.stringify({ format: 'lumen-settings', version: 1, settings: portableSettings }, null, 2)], { type: 'application/json' });
     const link = document.createElement('a');
@@ -54,6 +81,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
     link.click();
     URL.revokeObjectURL(link.href);
   };
+
   const importSettings = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -67,21 +95,14 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
       }
     } catch { /* Invalid settings file; retain current preferences. */ }
   };
-  const isCustomSearch = customSearchEnabled || !isPresetProvider;
+
   const roundedCorners = !!(
     (state.cornerTopLeft ?? true)
     && (state.cornerTopRight ?? true)
     && (state.cornerBottomLeft ?? false)
     && (state.cornerBottomRight ?? false)
   );
-  const searchEngineOptions = [
-    ...searchEngines.map((engine) => ({
-      value: engine.url,
-      label: engine.name,
-      icon: <SearchEngineIcon provider={engine.url} />,
-    })),
-    { value: 'custom', label: 'Custom', icon: <Icon as={Search} size="sm" /> },
-  ];
+
   const gestureActionOptions = [
     { value: 'none', label: 'Off' },
     { value: 'back', label: 'Go back' },
@@ -91,15 +112,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
     { value: 'closeTab', label: 'Close tab' },
     { value: 'restoreClosedTab', label: 'Restore closed tab' },
   ];
-  const applyCustomProvider = () => {
-    if (!isCustomSearch) return;
-    const trimmed = customProvider.trim();
-    if (trimmed.includes('{query}') && (trimmed.startsWith('https://') || trimmed.startsWith('http://localhost') || trimmed.startsWith('http://127.0.0.1'))) {
-      set('searchProvider', trimmed);
-    } else {
-      setCustomProvider(currentProvider);
-    }
-  };
+
   const reset = () => {
     set('theme', 'system');
     set('accent', '#A65A3A');
@@ -130,6 +143,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
     set('gestureUp', 'none');
     set('gestureDown', 'none');
   };
+
   const currentWallpaper = state.homeWallpaper ?? '';
   const customWallpapers = state.customWallpapers ?? [];
   const favoritesMode = state.homeFavoritesMode ?? (state.homeShowFavorites === false ? 'off' : 'hover');
@@ -376,19 +390,19 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
     <>
       <div className="stat-grid">
         <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={ShieldCheck} size="md" /></span>
+          <span className="stat-card__icon" aria-hidden="true"><Icon as={ShieldCheck} size="md" /></span>
           <div><small>Tracking protection</small><strong>{state.protectionEnabled ? 'Active' : 'Paused'}</strong></div>
         </div>
         <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={Shield} size="md" /></span>
+          <span className="stat-card__icon" aria-hidden="true"><Icon as={Shield} size="md" /></span>
           <div><small>Trackers blocked</small><strong>{state.engine.trackerCount ?? '—'}</strong></div>
         </div>
         <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={Lock} size="md" /></span>
+          <span className="stat-card__icon" aria-hidden="true"><Icon as={Lock} size="md" /></span>
           <div><small>Sandboxed renderer</small><strong>{state.engine.sandbox ? 'On' : 'Unavailable'}</strong></div>
         </div>
         <div className="stat-card">
-          <span className="stat-card__icon"><Icon as={Database} size="md" /></span>
+          <span className="stat-card__icon" aria-hidden="true"><Icon as={Database} size="md" /></span>
           <div><small>Active site</small><strong>{state.activeSite ?? 'None'}</strong></div>
         </div>
       </div>
@@ -415,10 +429,10 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
           })}
         </SettingCard>
       ) : null}
-      <SettingCard title="Data" description="Clear history, cookies, site storage and cached files.">
-        <SettingsRow label="Clear browsing data">
+      <SettingCard title="Cookies & site data" description="Clear cookies, site storage, cached files, and browsing history.">
+        <SettingsRow label="Clear browsing data" description="Removes cookies, local storage, cache, and history for the chosen time range.">
           <Picker label="Time range" value={dataRange} options={dataRangeOptions} onChange={setDataRange} />
-          <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'clearBrowsingData', range: dataRange })}>Clear data</Button>
+          <Button variant="secondary" onClick={() => setClearDataOpen(true)}>Clear data…</Button>
         </SettingsRow>
         <SettingsRow label="Site data" description="Inspect and clear stored data for websites.">
           <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'openSiteData' })}>Inspect site data</Button>
@@ -532,6 +546,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
         <PageTabs page="settings" bridge={bridge} />
         <div className="internal-tools">
           <TextField
+            inputRef={searchRef}
             containerClassName="internal-search"
             leading={<Icon as={Search} size="sm" />}
             trailing={<kbd>Ctrl K</kbd>}
@@ -560,7 +575,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
             </button>
           ))}
           <div className="settings-rail__footer">
-            <Button variant="ghost" className="settings-reset" onClick={reset}>Restore defaults</Button>
+            <Button variant="ghost" className="settings-reset" onClick={() => setResetDefaultsOpen(true)}>Restore defaults</Button>
           </div>
         </aside>
         <div className="settings-body">
@@ -568,7 +583,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
             <div className="settings-results">
               <div className="settings-results__head">
                 <h2>Results for “{query}”</h2>
-                <span>{sectionMatches.length} settings</span>
+                <span role="status" aria-live="polite">{sectionMatches.length} {sectionMatches.length === 1 ? 'setting' : 'settings'}</span>
               </div>
               {sectionMatches.map((entry) => (
                 <button
@@ -583,7 +598,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
                   <Icon as={ChevronRight} size="sm" />
                 </button>
               ))}
-              {!sectionMatches.length ? <p className="inline-empty">No settings match that search.</p> : null}
+              {!sectionMatches.length ? <p className="inline-empty" role="status" aria-live="polite">No settings match that search.</p> : null}
             </div>
           ) : (
             <>
@@ -617,6 +632,44 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
           </aside>
         ) : null}
       </div>
+
+      {clearDataOpen ? (
+        <Modal label="Confirm clearing browsing and site data" onClose={() => setClearDataOpen(false)} width={480}>
+          <div className="ui-modal__header">
+            <div>
+              <span className="ui-modal__eyebrow">Privacy & Security</span>
+              <h2 className="ui-modal__title">Clear data from {rangeLabels[dataRange]}?</h2>
+              <p className="ui-modal__description">
+                This permanently deletes cookies, local site storage, cached files, and browsing history recorded during {rangeLabels[dataRange]}. You may be signed out of websites. Bookmarks and saved settings remain untouched.
+              </p>
+            </div>
+          </div>
+          <div className="modal-actions">
+            <Button variant="ghost" onClick={() => setClearDataOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={() => { bridge.dispatch({ type: 'clearBrowsingData', range: dataRange }); setClearDataOpen(false); }}>
+              Clear data
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
+
+      {resetDefaultsOpen ? (
+        <Modal label="Restore default settings" onClose={() => setResetDefaultsOpen(false)} width={460}>
+          <div className="ui-modal__header">
+            <div>
+              <span className="ui-modal__eyebrow">Settings</span>
+              <h2 className="ui-modal__title">Restore default settings?</h2>
+              <p className="ui-modal__description">
+                This resets theme, accent colour, layout, wallpaper, gestures, and accessibility options back to Lumen defaults. Your bookmarks, downloads, and history are not affected.
+              </p>
+            </div>
+          </div>
+          <div className="modal-actions">
+            <Button variant="ghost" onClick={() => setResetDefaultsOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={() => { reset(); setResetDefaultsOpen(false); }}>Restore defaults</Button>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }
