@@ -66,16 +66,16 @@ export const textSizeSteps = [
 ] as const;
 
 export const settingsSections = [
-  { id: 'appearance', label: 'Appearance', icon: Palette, keywords: 'theme accent colour density text size blur transparency rounded' },
-  { id: 'home-page', label: 'Home Page', icon: Home, keywords: 'wallpaper favourites history' },
-  { id: 'startup', label: 'Startup', icon: RotateCw, keywords: 'restore session tabs named startup' },
-  { id: 'tabs', label: 'Tabs', icon: LayoutPanelLeft, keywords: 'layout pinned group recently closed side' },
-  { id: 'sidebar', label: 'Sidebar', icon: PanelLeftClose, keywords: 'sidebar minimal width collapse hover address' },
-  { id: 'privacy', label: 'Privacy & Security', icon: ShieldCheck, keywords: 'tracking protection camera microphone location notifications cookies clear data' },
-  { id: 'keyboard', label: 'Keyboard', icon: Keyboard, keywords: 'shortcut focus address palette new tab close' },
-  { id: 'gestures', label: 'Gestures', icon: Hand, keywords: 'swipe trackpad drag back forward reload new tab close' },
-  { id: 'import-export', label: 'Import & Export', icon: Upload, keywords: 'import export settings bookmarks json html' },
-  { id: 'accessibility', label: 'Accessibility', icon: Accessibility, keywords: 'motion contrast focus keyboard' },
+  { id: 'appearance', group: 'Personalize', description: 'Choose how Lumen looks, feels, and responds to your display.', label: 'Appearance', icon: Palette, keywords: 'theme accent colour density text size blur transparency rounded' },
+  { id: 'home-page', group: 'Personalize', description: 'Set up the page you see in a new tab.', label: 'Home Page', icon: Home, keywords: 'wallpaper favourites history' },
+  { id: 'startup', group: 'Personalize', description: 'Choose what Lumen opens when you start the browser.', label: 'Startup', icon: RotateCw, keywords: 'restore session tabs named startup' },
+  { id: 'tabs', group: 'Browsing', description: 'Manage tab layout, groups, and recently closed pages.', label: 'Tabs', icon: LayoutPanelLeft, keywords: 'layout pinned group recently closed side' },
+  { id: 'sidebar', group: 'Browsing', description: 'Adjust the sidebar position, size, and visibility.', label: 'Sidebar', icon: PanelLeftClose, keywords: 'sidebar minimal width collapse hover address' },
+  { id: 'privacy', group: 'Privacy', description: 'Control tracking protection, site permissions, and stored data.', label: 'Privacy & Security', icon: ShieldCheck, keywords: 'tracking protection camera microphone location notifications cookies clear data' },
+  { id: 'keyboard', group: 'Controls', description: 'Review and change keyboard shortcuts.', label: 'Keyboard Shortcuts', icon: Keyboard, keywords: 'shortcut focus address palette new tab close' },
+  { id: 'gestures', group: 'Controls', description: 'Set actions for trackpad swipes and pointer drags.', label: 'Gestures', icon: Hand, keywords: 'swipe trackpad drag back forward reload new tab close' },
+  { id: 'import-export', group: 'Data & access', description: 'Move your browser settings and bookmarks between profiles.', label: 'Import & Export', icon: Upload, keywords: 'import export settings bookmarks json html' },
+  { id: 'accessibility', group: 'Data & access', description: 'Tune motion, contrast, and keyboard focus visibility.', label: 'Accessibility', icon: Accessibility, keywords: 'motion contrast focus keyboard' },
 ] as const;
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];

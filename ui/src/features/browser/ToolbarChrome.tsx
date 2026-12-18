@@ -2,13 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Ellipsis, Lock, Minus, RotateCw, Square, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission, looksLikeSearchQuery } from '../../addressSubmission';
+import { formatCommittedAddress, isTabLoading, shouldKeepToolbarRevealed } from './chromeState';
 import { SearchEngineIcon, matchSearchEngine } from './SearchEngineIcon';
 import { shellClasses, shellStyle } from './shellStyle';
 import { Icon, IconButton, TextField } from '../../ui';
 
 export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: BrowserBridge }) {
   const active = state.tabs.find((tab) => tab.active) ?? state.tabs[0];
-  const [value, setValue] = useState(active.url);
+  const loading = isTabLoading(active, state.isLoading);
+  const committedLabel = formatCommittedAddress(active);
+  const [value, setValue] = useState(committedLabel);
   const [revealed, setRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -20,13 +23,21 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
     const command = addressSubmission(value);
     if (!command) return;
     bridge.dispatch(command);
+    editingAddress.current = false;
+    setEditing(false);
     inputRef.current?.blur();
   };
   useEffect(() => {
     const switchedTabs = lastActiveTabId.current !== active.id;
     lastActiveTabId.current = active.id;
-    if (switchedTabs || !editingAddress.current) setValue(active.url);
-  }, [active.id, active.url]);
+    if (switchedTabs) {
+      editingAddress.current = false;
+      setEditing(false);
+      setValue(formatCommittedAddress(active));
+    } else if (!editingAddress.current) {
+      setValue(formatCommittedAddress(active));
+    }
+  }, [active]);
   useLayoutEffect(() => {
     if (selectAfterValueCommit.current) {
       inputRef.current?.select();
@@ -60,9 +71,14 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
       if (trustedWindow.__lumenFocusAddress === focusAddress) delete trustedWindow.__lumenFocusAddress;
     };
   }, [active.url]);
+  const stayRevealed = shouldKeepToolbarRevealed({
+    hovered: revealed,
+    editing,
+    toolbarRevealed: state.toolbarRevealed,
+  });
   const classes = shellClasses(
     state,
-    `native-toolbar${state.minimalChrome ? ' address-auto-hide' : ''}${state.transparency ? ' translucent' : ''}${revealed || state.toolbarRevealed ? ' revealed' : ''}`,
+    `native-toolbar${state.minimalChrome ? ' address-auto-hide' : ''}${state.transparency ? ' translucent' : ''}${stayRevealed ? ' revealed' : ''}${loading ? ' is-loading' : ''}`,
   );
   return (
     <div
@@ -90,23 +106,36 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
         <IconButton label="Minimize" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMinimize' })}>
           <Icon as={Minus} size="sm" />
         </IconButton>
-        <IconButton label="Maximize or restore" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMaximize' })}>
+        <IconButton label="Toggle fullscreen" variant="toolbar" className="window-control-button" onClick={() => bridge.dispatch({ type: 'windowMaximize' })}>
           <Icon as={Square} size="xs" />
         </IconButton>
       </div>
       <div className="toolbar-nav" role="group" aria-label="Navigation">
-        <IconButton label="Back" variant="toolbar" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
+        <IconButton
+          label="Back"
+          title={state.canBack ? 'Back' : 'No previous page'}
+          variant="toolbar"
+          disabled={!state.canBack}
+          onClick={() => bridge.dispatch({ type: 'back', id: active.id })}
+        >
           <Icon as={ChevronLeft} />
         </IconButton>
-        <IconButton label="Forward" variant="toolbar" disabled={!state.canForward} onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}>
+        <IconButton
+          label="Forward"
+          title={state.canForward ? 'Forward' : 'No next page'}
+          variant="toolbar"
+          disabled={!state.canForward}
+          onClick={() => bridge.dispatch({ type: 'forward', id: active.id })}
+        >
           <Icon as={ChevronRight} />
         </IconButton>
         <IconButton
-          label={state.isLoading ? 'Stop' : 'Reload'}
+          label={loading ? 'Stop' : 'Reload'}
           variant="toolbar"
-          onClick={() => bridge.dispatch({ type: state.isLoading ? 'stop' : 'reload', id: active.id } as never)}
+          active={loading}
+          onClick={() => bridge.dispatch({ type: loading ? 'stop' : 'reload', id: active.id } as never)}
         >
-          {state.isLoading ? <Icon as={X} /> : <Icon as={RotateCw} />}
+          {loading ? <Icon as={X} /> : <Icon as={RotateCw} />}
         </IconButton>
       </div>
       <form
@@ -122,19 +151,23 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
           onChange={(event) => setValue(event.target.value)}
           onFocus={() => {
             editingAddress.current = true;
-      setEditing(true);
             setEditing(true);
+            setValue(active.url);
+            selectAfterValueCommit.current = true;
             bridge.dispatch({ type: 'setChromeFocus', focused: true });
           }}
           onBlur={() => {
             editingAddress.current = false;
             setEditing(false);
-            setValue(active.url);
+            setValue(committedLabel);
             bridge.dispatch({ type: 'setChromeFocus', focused: false });
           }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.preventDefault();
+              editingAddress.current = false;
+              setEditing(false);
+              setValue(committedLabel);
               inputRef.current?.blur();
               bridge.dispatch({ type: 'focusPage' });
             }
@@ -142,10 +175,19 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
           aria-label="Address and search"
           placeholder={`Search with ${activeEngine?.name ?? 'search engine'} or enter address`}
           leading={editing && looksLikeSearchQuery(value) ? <SearchEngineIcon provider={state.searchProvider} /> : <Icon as={Lock} size="sm" />}
-          containerClassName="omnibox"
+          trailing={<kbd className="omnibox-shortcut">Ctrl L</kbd>}
+          containerClassName={`omnibox${loading ? ' is-loading' : ''}`}
         />
       </form>
-      <IconButton label="Main menu" variant="toolbar" onClick={() => bridge.dispatch({ type: 'openMenu' })}>
+      <IconButton
+        label="Main menu"
+        variant="toolbar"
+        onPointerEnter={() => {
+          setRevealed(true);
+          bridge.dispatch({ type: 'setChromeHover', area: 'toolbar', hovered: true });
+        }}
+        onClick={() => bridge.dispatch({ type: 'openMenu' })}
+      >
         <Icon as={Ellipsis} />
       </IconButton>
     </div>

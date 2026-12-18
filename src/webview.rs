@@ -400,10 +400,24 @@ pub(super) fn build_view(
                         bridge::BrowserCommand::ShowDownloadFolder { id } => show_download_folder(&app_for_ipc, id),
                         bridge::BrowserCommand::FocusPage | bridge::BrowserCommand::SetChromeFocus { focused: _ } => {}
                         bridge::BrowserCommand::SetChromeHover { area: _, hovered: _ } => {}
-                        bridge::BrowserCommand::WindowClose
-                        | bridge::BrowserCommand::WindowMinimize
-                        | bridge::BrowserCommand::WindowMaximize
-                        | bridge::BrowserCommand::WindowDrag => {}
+                        bridge::BrowserCommand::WindowClose => {
+                            close_browser_window(&app_for_ipc);
+                        }
+                        bridge::BrowserCommand::WindowMinimize => {
+                            minimize_browser_window(&app_for_ipc);
+                        }
+                        bridge::BrowserCommand::WindowMaximize => {
+                            toggle_window_fullscreen(&app_for_ipc);
+                        }
+                        bridge::BrowserCommand::WindowDrag => {
+                            let (win, (x, y, time)) = {
+                                let app = app_for_ipc.borrow();
+                                (app.gtk_window.clone(), app.last_toolbar_press)
+                            };
+                            if let Some(win) = win {
+                                win.begin_move_drag(1, x, y, time);
+                            }
+                        }
                         bridge::BrowserCommand::PointerTrace { .. } => {}
                         bridge::BrowserCommand::SetPreference { key: _, value: _ }
                         | bridge::BrowserCommand::ChooseWallpaper

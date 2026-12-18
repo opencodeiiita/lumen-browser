@@ -226,11 +226,11 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
         ) : (
           <EmptyState
             icon={<Icon as={Download} size="lg" />}
-            title={isFiltered ? 'No matching downloads' : 'Nothing here yet'}
+            title={isFiltered ? 'No matching downloads' : 'No downloads yet'}
             description={
               isFiltered
                 ? 'Try clearing your search or switching back to All downloads.'
-                : 'Files you download will appear here with live progress and quick actions.'
+                : 'Files you download will appear here with their progress and available actions.'
             }
             action={
               isFiltered ? (

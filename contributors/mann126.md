@@ -1,0 +1,2 @@
+Hi, myself Mann Kumar Gupta, a 2nd Year Undergrad in ECE at IIIT Allahabad.  
+I am interested in learning about systems and i want to contribute to this project for exploring rust, which is a great tool in embedded systems, hence lumen-browser would be the perfect choice to start with

@@ -57,7 +57,7 @@
   --motion-slow: 320ms;
   --ease-standard: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --accent: #a65a3a;
+  --accent: #007aff;
   --accent-contrast: #ffffff;
   --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
   --accent-ring: color-mix(in srgb, var(--accent) 62%, transparent);

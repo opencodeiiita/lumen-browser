@@ -1,11 +1,12 @@
 import type { CSSProperties } from 'react';
 
 const PRESETS = [
-  ['#A65A3A', 'Copper'],
-  ['#10B981', 'Emerald'],
-  ['#F59E0B', 'Amber'],
-  ['#F43F5E', 'Rose'],
-  ['#6B7280', 'Monochrome'],
+  ['#007AFF', 'System Blue'],
+  ['#34C759', 'System Green'],
+  ['#FF9500', 'System Orange'],
+  ['#FF3B30', 'System Red'],
+  ['#AF52DE', 'System Purple'],
+  ['#8E8E93', 'System Gray'],
 ] as const;
 
 type ColorPickerProps = {

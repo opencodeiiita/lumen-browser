@@ -12,6 +12,7 @@
   display: flex;
   min-height: 100%;
   overflow: hidden;
+  color: var(--text-primary);
   background: var(--bg-shell);
   border-radius: var(--corner-tl, 0px) var(--corner-tr, 0px) var(--corner-br, 0px) var(--corner-bl, 0px);
   font-size: var(--text-md);
@@ -23,19 +24,27 @@
   display: flex;
   flex: 0 0 240px;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   width: 240px;
   padding: var(--space-3) var(--space-2) var(--space-2);
+  background: var(--bg-shell);
   border-right: 1px solid var(--border-hairline);
   transition: width var(--motion-base) var(--ease-standard);
 }
 
-.sidebar.collapsed {
-  flex-basis: 52px;
-  width: 52px;
+.browser-shell.sidebar-right .sidebar {
+  border-right: 0;
+  border-left: 1px solid var(--border-hairline);
 }
 
-.sidebar.collapsed span,
+.sidebar.collapsed {
+  flex-basis: 56px;
+  width: 56px;
+  align-items: center;
+  padding-inline: var(--space-1);
+}
+
+.sidebar.collapsed span:not(.favicon):not(.favicon-fallback),
 .sidebar.collapsed .section-label,
 .sidebar.collapsed .workspace svg,
 .sidebar.collapsed .footer-action span,
@@ -43,6 +52,103 @@
 .sidebar.collapsed .tab-menu-trigger,
 .sidebar.collapsed .tab-close {
   display: none;
+}
+
+.sidebar.collapsed .favicon {
+  display: grid;
+  margin: 0;
+}
+
+.sidebar.collapsed .favicon-fallback {
+  display: grid;
+}
+
+.sidebar.collapsed .rail-toggle {
+  margin-inline: auto;
+}
+
+.sidebar.collapsed .brand,
+.sidebar.collapsed .section-row {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebar.collapsed .essentials {
+  align-items: center;
+}
+
+.sidebar.collapsed .ui-list-row.essential {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+
+.sidebar.collapsed .sidebar-footer {
+  align-items: center;
+  width: 100%;
+}
+
+.sidebar.collapsed .ui-button.workspace,
+.sidebar.collapsed .ui-button.footer-action {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+}
+
+.sidebar.collapsed .tab-item {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+  margin-inline: auto;
+  justify-content: center;
+}
+
+.sidebar.collapsed .tab-main {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar.collapsed .tab-item.active .favicon,
+.native-sidebar.sidebar-collapsed .tab-item.active .favicon {
+  color: var(--text-primary);
+}
+
+.sidebar.collapsed .tab-item.active::before {
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+}
+
+.sidebar.collapsed .tab-main::after {
+  display: none;
+  position: absolute;
+  z-index: 40;
+  top: 50%;
+  left: calc(100% + 10px);
+  max-width: 220px;
+  padding: 5px 9px;
+  overflow: hidden;
+  content: attr(aria-label);
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.sidebar.collapsed .tab-main:hover::after,
+.sidebar.collapsed .tab-main:focus-visible::after {
+  display: block;
+}
+
+.browser-shell.sidebar-right .sidebar.collapsed .tab-main::after {
+  right: calc(100% + 10px);
+  left: auto;
 }
 
 .brand,
@@ -159,8 +265,11 @@
   display: flex;
   align-items: center;
   min-height: var(--tab-height);
-  padding: 0 3px 0 0;
+  padding: 0 var(--space-1) 0 0;
   border-radius: var(--radius-md);
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .tab-item:hover,
@@ -170,7 +279,38 @@
 
 .tab-item.active {
   background: var(--bg-selected);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-strong) 80%, transparent);
+}
+
+.tab-item.active::before {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: 3px;
+  content: '';
+  background: var(--accent);
+  border-radius: var(--radius-pill);
+}
+
+.sidebar-right .tab-item.active::before,
+.native-sidebar.sidebar-right .tab-item.active::before {
+  left: auto;
+  right: 0;
+}
+
+.tab-item.is-loading .favicon {
+  color: var(--accent);
+}
+
+@keyframes lumen-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tab-loading-icon {
+  animation: lumen-spin 0.9s linear infinite;
 }
 
 .tab-main {
@@ -206,6 +346,19 @@
   width: var(--icon-lg);
   height: var(--icon-lg);
   color: var(--text-tertiary);
+}
+
+.favicon-fallback {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  background: hsl(calc(var(--favicon-seed, 220) * 1deg) 42% 46%);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
 }
 
 .sleeping .favicon {

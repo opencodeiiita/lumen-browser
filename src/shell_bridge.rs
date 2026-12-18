@@ -209,23 +209,13 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
             }
         }
         bridge::BrowserCommand::WindowClose => {
-            if let Some(win) = browser.borrow().gtk_window.as_ref().cloned() {
-                win.close();
-            }
+            close_browser_window(browser);
         }
         bridge::BrowserCommand::WindowMinimize => {
-            if let Some(win) = browser.borrow().gtk_window.as_ref().cloned() {
-                win.iconify();
-            }
+            minimize_browser_window(browser);
         }
         bridge::BrowserCommand::WindowMaximize => {
-            if let Some(win) = browser.borrow().gtk_window.as_ref().cloned() {
-                if win.is_maximized() {
-                    win.unmaximize();
-                } else {
-                    win.maximize();
-                }
-            }
+            toggle_window_fullscreen(browser);
         }
         bridge::BrowserCommand::WindowDrag => {
             let (win, (x, y, time)) = {
@@ -238,14 +228,11 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
         }
         bridge::BrowserCommand::PointerTrace { .. } => {}
         bridge::BrowserCommand::OpenMenu => {
-            let existing_menu = {
-                let app = browser.borrow();
-                app.main_menu
-                    .clone()
-                    .map(|popup| (popup, app.chrome_popup_open))
-            };
-            if let Some((popup, open)) = existing_menu {
-                if open {
+            let existing_menu = browser.borrow().main_menu.clone();
+            if let Some(popup) = existing_menu {
+                let preferences = browser.borrow().preferences.clone();
+                apply_native_widget_theme(&popup, &preferences);
+                if popup.is_visible() {
                     popup.popdown();
                 } else {
                     browser.borrow_mut().chrome_popup_open = true;
@@ -383,5 +370,32 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
         bridge::BrowserCommand::SetPreference { key, value } => {
             super::preference_commands::set_preference_command(browser, key, value);
         }
+    }
+}
+
+pub(super) fn toggle_window_fullscreen(browser: &Rc<RefCell<Browser>>) {
+    if let Some(window) = browser.borrow().gtk_window.clone() {
+        gtk::glib::idle_add_local_once(move || {
+            let is_fullscreen = window
+                .window()
+                .is_some_and(|native| native.state().contains(gtk::gdk::WindowState::FULLSCREEN));
+            if is_fullscreen {
+                window.unfullscreen();
+            } else {
+                window.fullscreen();
+            }
+        });
+    }
+}
+
+pub(super) fn close_browser_window(browser: &Rc<RefCell<Browser>>) {
+    if let Some(window) = browser.borrow().gtk_window.clone() {
+        gtk::glib::idle_add_local_once(move || window.close());
+    }
+}
+
+pub(super) fn minimize_browser_window(browser: &Rc<RefCell<Browser>>) {
+    if let Some(window) = browser.borrow().gtk_window.clone() {
+        gtk::glib::idle_add_local_once(move || window.iconify());
     }
 }

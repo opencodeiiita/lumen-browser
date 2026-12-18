@@ -11,16 +11,17 @@
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 5px;
-  min-height: 56px;
+  gap: var(--space-2);
+  min-height: var(--toolbar-height);
   padding: var(--space-2) var(--space-3);
+  background: var(--bg-shell);
   border-bottom: 1px solid var(--border-hairline);
 }
 
 .window-controls {
   display: flex;
   gap: 6px;
-  margin-right: var(--space-3);
+  margin-right: var(--space-1);
 }
 
 .traffic {
@@ -43,17 +44,43 @@
 }
 
 .toolbar-address {
+  position: relative;
   display: flex;
   flex: 1;
-  min-width: 80px;
+  min-width: 96px;
 }
 
 .toolbar-address .ui-field {
   flex: 1;
+  height: var(--omnibox-height);
+  border-radius: var(--radius-md);
 }
 
 .omnibox {
+  position: relative;
   min-width: 0;
+}
+
+.omnibox.is-loading::after {
+  position: absolute;
+  right: 8px;
+  bottom: 0;
+  left: 8px;
+  height: 2px;
+  content: '';
+  background: linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%);
+  background-size: 55% 100%;
+  border-radius: var(--radius-pill);
+  animation: lumen-omnibox-progress 1.1s var(--ease-standard) infinite;
+}
+
+@keyframes lumen-omnibox-progress {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
 }
 
 .omnibox kbd {
@@ -199,20 +226,62 @@
 
 @media (max-width: 700px) {
   .sidebar {
-    flex-basis: 52px;
-    width: 52px;
+    flex-basis: 56px;
+    width: 56px;
+    align-items: center;
+    padding-inline: var(--space-1);
   }
 
-  .sidebar span,
+  .sidebar span:not(.favicon):not(.favicon-fallback),
   .sidebar .section-label,
   .sidebar .workspace svg,
   .sidebar .footer-action span,
-  .sidebar .footer-action b {
+  .sidebar .footer-action b,
+  .sidebar .tab-menu-trigger,
+  .sidebar .tab-close {
     display: none;
   }
 
+  .sidebar .favicon,
+  .sidebar .favicon-fallback {
+    display: grid;
+  }
+
+  .sidebar .essentials,
+  .sidebar .sidebar-footer {
+    align-items: center;
+    width: 100%;
+  }
+
+  .sidebar .ui-list-row.essential,
+  .sidebar .ui-button.workspace,
+  .sidebar .ui-button.footer-action {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+  }
+
+  .sidebar .brand,
+  .sidebar .section-row {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .sidebar .tab-item {
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+    margin-inline: auto;
+    justify-content: center;
+  }
+
+  .sidebar .tab-main {
+    justify-content: center;
+    padding: 0;
+  }
+
   .toolbar {
-    gap: 2px;
+    gap: var(--space-1);
     padding: var(--space-2);
   }
 
@@ -224,11 +293,33 @@
     display: none;
   }
 
+  .omnibox-popover {
+    right: var(--space-2);
+    left: var(--space-2);
+  }
+
   .page-ghost {
     padding: 14px;
   }
 
   .page-ghost h1 {
     margin-top: 8vh;
+  }
+}
+
+@media (max-width: 480px) {
+  .window-controls,
+  .window-controls-box {
+    display: none;
+  }
+
+  .toolbar,
+  .native-toolbar {
+    gap: 2px;
+    padding-inline: var(--space-1);
+  }
+
+  .toolbar-address {
+    min-width: 0;
   }
 }

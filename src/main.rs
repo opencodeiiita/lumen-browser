@@ -63,7 +63,10 @@ use session_actions::{
     restore_named_session, save_named_session, toggle_bookmark, valid_keyboard_shortcut,
 };
 use settings_page::{set_chrome_theme, show_about, show_settings};
-use shell_bridge::{apply_shell_command, build_shell_view};
+use shell_bridge::{
+    apply_shell_command, build_shell_view, close_browser_window, minimize_browser_window,
+    toggle_window_fullscreen,
+};
 use shell_panel::{
     broadcast_shell_state, close_settings, mark_tab_loading, notify_shell, open_page_panel,
     open_settings, update_loading_overlay,

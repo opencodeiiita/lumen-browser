@@ -26,6 +26,25 @@
   scrollbar-width: thin;
 }
 
+.settings-rail__group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-rail__group-label {
+  padding: 13px 10px 5px;
+  color: var(--text-tertiary);
+  font-size: 10px;
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.settings-rail__group:first-child .settings-rail__group-label {
+  padding-top: 0;
+}
+
 .settings-rail__item {
   display: flex;
   align-items: center;
@@ -89,6 +108,14 @@
   font-weight: var(--weight-semibold);
   letter-spacing: -0.025em;
   line-height: 1.15;
+}
+
+.settings-body__head p {
+  max-width: 60ch;
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 
 .settings-body__head .eyebrow {

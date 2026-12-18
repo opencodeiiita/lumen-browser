@@ -91,7 +91,7 @@ fn default_theme() -> String {
     "system".into()
 }
 fn default_accent() -> String {
-    "#A65A3A".into()
+    "#007AFF".into()
 }
 fn default_layout() -> String {
     "vertical".into()

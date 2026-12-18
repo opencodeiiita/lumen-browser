@@ -81,7 +81,7 @@
   padding: 12px;
   background: var(--glass);
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: 16px;
   backdrop-filter: blur(var(--blur-strength, 16px));
   -webkit-backdrop-filter: blur(var(--blur-strength, 16px));
   transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);

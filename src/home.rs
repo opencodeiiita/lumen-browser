@@ -367,26 +367,26 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
 <style>
   :root, .theme-dark {{
     color-scheme: dark;
-    --bg: #121210;
-    --glass: #1d1d19;
-    --glass-hover: #26251f;
-    --hairline: rgba(242, 239, 232, 0.1);
+    --bg: #000000;
+    --glass: #1c1c1e;
+    --glass-hover: #2c2c2e;
+    --hairline: #38383a;
     --specular: none;
-    --text: #f1efe9;
-    --muted: #b2afa7;
+    --text: #ffffff;
+    --muted: #8e8e93;
     --soft: color-mix(in srgb, var(--accent) 14%, transparent);
     --ring: color-mix(in srgb, var(--accent) 52%, transparent);
     --scrim: none;
   }}
   .theme-light {{
     color-scheme: light;
-    --bg: #f3f1eb;
-    --glass: #fffefa;
-    --glass-hover: #f7f5ef;
-    --hairline: rgba(45, 40, 32, 0.1);
+    --bg: #f2f2f7;
+    --glass: #ffffff;
+    --glass-hover: #f8f8fa;
+    --hairline: #e5e5ea;
     --specular: none;
-    --text: #24231f;
-    --muted: #625f57;
+    --text: #1c1c1e;
+    --muted: #8e8e93;
     --soft: color-mix(in srgb, var(--accent) 14%, transparent);
     --ring: color-mix(in srgb, var(--accent) 55%, transparent);
     --scrim: none;
@@ -394,13 +394,13 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   @media (prefers-color-scheme: light) {{
     .theme-system {{
       color-scheme: light;
-      --bg: #f3f1eb;
-      --glass: #fffefa;
-      --glass-hover: #f7f5ef;
-      --hairline: rgba(45, 40, 32, 0.1);
+      --bg: #f2f2f7;
+      --glass: #ffffff;
+      --glass-hover: #f8f8fa;
+      --hairline: #e5e5ea;
       --specular: none;
-      --text: #24231f;
-      --muted: #625f57;
+      --text: #1c1c1e;
+      --muted: #8e8e93;
       --soft: color-mix(in srgb, var(--accent) 14%, transparent);
       --ring: color-mix(in srgb, var(--accent) 55%, transparent);
       --scrim: none;
@@ -450,45 +450,52 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   main {{
     position: relative;
     z-index: 2;
-    width: min(720px, 100%);
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
+    width: min(1040px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+    align-content: center;
+    gap: 18px;
   }}
   .hero {{
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     text-align: center;
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
   }}
   .eyebrow {{
     color: var(--muted);
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }}
   h1 {{
     margin: 0;
-    font-size: clamp(26px, 4vw, 34px);
-    font-weight: 500;
-    letter-spacing: -0.02em;
+    font-size: clamp(30px, 4vw, 42px);
+    font-weight: 600;
+    letter-spacing: -0.045em;
     line-height: 1.1;
   }}
   .search-form {{
     width: 100%;
+    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px;
+    padding: 9px;
     background: var(--glass);
     border: 1px solid var(--hairline);
-    border-radius: 12px;
-    transition: border-color 160ms ease, background-color 160ms ease;
+    border-radius: 18px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.08);
+    transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
   }}
   .search-form:focus-within {{
     background: var(--glass-hover);
     border-color: var(--ring);
-    box-shadow: 0 0 0 3px var(--soft);
+    box-shadow: 0 0 0 4px var(--soft), 0 16px 40px rgba(0, 0, 0, 0.12);
   }}
   .engine-pill {{
     flex: 0 0 auto;
@@ -496,7 +503,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     align-items: center;
     gap: 8px;
     padding: 0 8px;
-    border-radius: 8px;
+    border-radius: 999px;
     background: var(--glass-hover);
     border: 1px solid var(--hairline);
     color: var(--text);
@@ -525,7 +532,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     min-height: 44px;
     padding: 0 16px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 12px;
     background: var(--accent);
     color: #fff;
     font-size: 13px;
@@ -538,22 +545,30 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   .home-section {{
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    align-self: stretch;
+    gap: 14px;
+    min-width: 0;
+    padding: 18px;
+    background: color-mix(in srgb, var(--glass) 82%, transparent);
+    border: 1px solid var(--hairline);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+    backdrop-filter: blur(18px);
   }}
   .section-head {{
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    padding: 0 4px;
+    padding: 0 2px 2px;
     flex-wrap: wrap;
     gap: 8px;
   }}
   .section-head h2 {{
     margin: 0;
-    color: var(--muted);
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
   }}
   .section-hint {{
     color: var(--muted);
@@ -562,26 +577,27 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   }}
   .fav-grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+    gap: 10px;
   }}
   .fav-tile {{
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
-    min-height: 60px;
-    padding: 10px;
-    background: var(--glass);
+    min-height: 72px;
+    padding: 12px;
+    background: color-mix(in srgb, var(--glass-hover) 72%, transparent);
     border: 1px solid var(--hairline);
-    border-radius: 10px;
+    border-radius: 15px;
     color: inherit;
     text-decoration: none;
-    transition: background-color 160ms ease, border-color 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
   }}
   .fav-tile:hover {{
-    background: var(--glass-hover);
+    background: var(--glass);
     border-color: var(--ring);
+    transform: translateY(-2px);
   }}
   .fav-icon {{
     display: grid;
@@ -589,7 +605,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     flex: 0 0 32px;
     width: 32px;
     height: 32px;
-    border-radius: 8px;
+    border-radius: 11px;
     background: var(--soft);
     color: var(--text);
     font-size: 13px;
@@ -624,7 +640,7 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   .glass-list {{
     background: var(--glass);
     border: 1px solid var(--hairline);
-    border-radius: 12px;
+    border-radius: 15px;
     overflow: hidden;
   }}
   .history-row {{
@@ -686,6 +702,15 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
     color: var(--muted);
     font-size: 13px;
     text-align: center;
+  }}
+  @media (max-width: 760px) {{
+    main {{
+      width: min(620px, 100%);
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+      gap: 16px;
+    }}
+    .hero, .search-form {{ grid-column: 1; }}
   }}
   .corner-dock {{
     position: fixed;
@@ -807,7 +832,8 @@ pub(super) fn render_home_page(browser: &Rc<RefCell<Browser>>) -> String {
   }}
   @media (max-width: 600px) {{
     body {{ padding: 40px 16px 64px; }}
-    main {{ gap: 20px; }}
+    main {{ gap: 14px; }}
+    .home-section {{ padding: 14px; border-radius: 16px; }}
     .engine-pill {{ padding: 0 4px; border: 0; }}
     .engine-pill > span {{ display: none; }}
     .search-input {{ flex: 1 1 0; min-width: 0; }}

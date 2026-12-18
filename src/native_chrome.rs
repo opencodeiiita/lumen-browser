@@ -91,7 +91,13 @@ pub(super) fn install_chrome_css() {
         #lumen-top-sensor, #lumen-side-sensor { background-color: transparent; background-image: none; border: none; box-shadow: none; }
         .lumen-translucent { background-color: alpha(@theme_bg_color, 0.86); background-image: none; }
         popover.lumen-main-menu { padding: 5px; border-radius: 10px; }
+        popover.lumen-main-menu.lumen-dark { background-color: #2c2c2e; color: #f2f2f7; }
+        popover.lumen-main-menu.lumen-light { background-color: #ffffff; color: #1c1c1e; }
+        popover.lumen-main-menu.lumen-system-dark { background-color: #2c2c2e; color: #f2f2f7; }
+        popover.lumen-main-menu.lumen-system-light { background-color: #ffffff; color: #1c1c1e; }
         popover.lumen-main-menu button { min-height: 28px; padding: 4px 10px; margin: 0; background: transparent; background-image: none; border: none; border-radius: 6px; box-shadow: none; }
+        popover.lumen-main-menu.lumen-dark button, popover.lumen-main-menu.lumen-system-dark button { color: #f2f2f7; }
+        popover.lumen-main-menu.lumen-light button, popover.lumen-main-menu.lumen-system-light button { color: #1c1c1e; }
         popover.lumen-main-menu button:hover { background-color: alpha(@theme_fg_color, 0.08); }
         popover.lumen-main-menu button:active { background-color: alpha(@theme_fg_color, 0.14); }
         #lumen-find-bar { padding: 6px; border-radius: 8px; border: 1px solid alpha(@theme_fg_color, 0.16); background-color: @theme_bg_color; box-shadow: 0 4px 16px alpha(#000000, 0.22); }

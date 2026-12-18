@@ -3,7 +3,24 @@
   .native-sidebar,
   .native-sidebar *,
   .native-toolbar,
-  .sidebar {
+  .native-toolbar *,
+  .sidebar,
+  .sidebar *,
+  .toolbar *,
+  .omnibox::after {
     transition: none !important;
+    animation: none !important;
   }
+}
+
+.reduce-motion .native-sidebar,
+.reduce-motion .native-sidebar *,
+.reduce-motion .native-toolbar,
+.reduce-motion .native-toolbar *,
+.reduce-motion .sidebar,
+.reduce-motion .sidebar *,
+.reduce-motion .toolbar *,
+.reduce-motion .omnibox::after {
+  transition: none !important;
+  animation: none !important;
 }
