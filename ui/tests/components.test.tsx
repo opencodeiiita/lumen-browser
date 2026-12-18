@@ -11,6 +11,11 @@ import { Stepper } from '../src/ui/Stepper.tsx';
 import { Switch } from '../src/ui/Switch.tsx';
 import { TextField } from '../src/ui/TextField.tsx';
 import { contrastOn } from '../src/ui/color.ts';
+import { ClearDataModal } from '../src/features/pages/ClearDataModal.tsx';
+import { EmptyState } from '../src/features/pages/EmptyState.tsx';
+import { PagePanel } from '../src/features/pages/PagePanel.tsx';
+import { SettingsChrome } from '../src/features/settings/SettingsChrome.tsx';
+import { MockBridge } from '../src/mockBridge.ts';
 
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
 
@@ -120,5 +125,122 @@ describe('shared control semantics', () => {
     expect(contrastOn('#10B981')).toBe('#0B0C0E');
     expect(contrastOn('#FFFFFF')).toBe('#0B0C0E');
     expect(contrastOn('not-a-colour')).toBe('#FFFFFF');
+  });
+
+  test('ClearDataModal distinguishes history, browsing data and restore defaults', () => {
+    const historyHtml = html(
+      <ClearDataModal mode="history" onCancel={() => undefined} onConfirm={() => undefined} />,
+    );
+    expect(historyHtml).toContain('Clear browsing history');
+    expect(historyHtml).toContain('Cookies, site storage, open tabs and saved bookmarks stay untouched.');
+
+    const browsingHtml = html(
+      <ClearDataModal mode="browsingData" range="day" onRangeChange={() => undefined} onCancel={() => undefined} onConfirm={() => undefined} />,
+    );
+    expect(browsingHtml).toContain('Clear browsing data');
+    expect(browsingHtml).toContain('Time range');
+    expect(browsingHtml).toContain('Cookies and active site sessions');
+
+    const restoreHtml = html(
+      <ClearDataModal mode="restoreDefaults" onCancel={() => undefined} onConfirm={() => undefined} />,
+    );
+    expect(restoreHtml).toContain('Restore default settings?');
+    expect(restoreHtml).toContain('Your bookmarks, downloads, named sessions and browsing history are not deleted.');
+  });
+
+  test('EmptyState renders status role and optional action button', () => {
+    const rendered = html(
+      <EmptyState
+        icon={<span>*</span>}
+        title="Nothing matches"
+        description="Try another filter."
+        action={<button type="button">Reset filters</button>}
+      />,
+    );
+    expect(rendered).toContain('role="status"');
+    expect(rendered).toContain('Nothing matches');
+    expect(rendered).toContain('Reset filters');
+  });
+
+  test('PagePanel renders refreshed downloads, privacy, history and bookmarks states', async () => {
+    const bridge = new MockBridge();
+    const baseState = await bridge.getState();
+
+    const downloadsHtml = html(
+      <PagePanel state={{ ...baseState, panelPage: 'downloads' }} bridge={bridge} />,
+    );
+    expect(downloadsHtml).toContain('Save path');
+    expect(downloadsHtml).toContain('status-badge');
+
+    const privacyEmptyHtml = html(
+      <PagePanel state={{ ...baseState, panelPage: 'privacy' }} bridge={bridge} />,
+    );
+    expect(privacyEmptyHtml).toContain('Clear data…');
+    expect(privacyEmptyHtml).toContain('No active site selected.');
+
+    const privacySiteHtml = html(
+      <PagePanel
+        state={{
+          ...baseState,
+          panelPage: 'privacy',
+          activeSite: 'docs.rs',
+          sitePermissions: [{ site: 'docs.rs', permission: 'camera', allowed: true }],
+        }}
+        bridge={bridge}
+      />,
+    );
+    expect(privacySiteHtml).toContain('permission-pill permission-pill--allowed');
+    expect(privacySiteHtml).toContain('docs.rs');
+
+    const historyHtml = html(
+      <PagePanel
+        state={{
+          ...baseState,
+          panelPage: 'history',
+          history: [{ title: 'Rust Book', url: 'https://doc.rust-lang.org/book/', visited_at: Date.now() }],
+        }}
+        bridge={bridge}
+      />,
+    );
+    expect(historyHtml).toContain('Clear history');
+    expect(historyHtml).toContain('Cookies &amp; site data');
+    expect(historyHtml).toContain('Rust Book');
+
+    const emptyHistoryHtml = html(
+      <PagePanel state={{ ...baseState, panelPage: 'history', history: [] }} bridge={bridge} />,
+    );
+    expect(emptyHistoryHtml).toContain('No history yet');
+    expect(emptyHistoryHtml).toContain('disabled=""');
+
+    const emptyBookmarksHtml = html(
+      <PagePanel state={{ ...baseState, panelPage: 'bookmarks', bookmarks: [] }} bridge={bridge} />,
+    );
+    expect(emptyBookmarksHtml).toContain('No bookmarks here');
+    expect(emptyBookmarksHtml).toContain('Press Ctrl+D on a page, or import an HTML/JSON bookmark file.');
+
+    const bookmarksHtml = html(
+      <PagePanel
+        state={{
+          ...baseState,
+          panelPage: 'bookmarks',
+          bookmarks: [{ title: 'Lumen Docs', url: 'https://docs.rs/lumen', folder: 'Docs' }],
+        }}
+        bridge={bridge}
+      />,
+    );
+    expect(bookmarksHtml).toContain('1 bookmark');
+    expect(bookmarksHtml).toContain('Lumen Docs');
+    expect(bookmarksHtml).toContain('Export JSON');
+  });
+
+  test('SettingsChrome renders navigation, search and restore defaults controls', async () => {
+    const bridge = new MockBridge();
+    const baseState = await bridge.getState();
+    const rendered = html(
+      <SettingsChrome state={{ ...baseState, settingsOpen: true }} bridge={bridge} />,
+    );
+    expect(rendered).toContain('Settings');
+    expect(rendered).toContain('Restore defaults…');
+    expect(rendered).toContain('Search settings');
   });
 });
