@@ -1,6 +1,29 @@
 pub const DEFAULT_SEARCH_PROVIDER: &str = "https://duckduckgo.com/?q={query}";
 pub const HOME_PAGE_URL: &str = "lumen://home";
 pub const SETTINGS_PAGE_URL: &str = "lumen://settings";
+pub const PRIVACY_PAGE_URL: &str = "lumen://privacy";
+pub const DOWNLOADS_PAGE_URL: &str = "lumen://downloads";
+pub const HISTORY_PAGE_URL: &str = "lumen://history";
+pub const BOOKMARKS_PAGE_URL: &str = "lumen://bookmarks";
+pub const ABOUT_PAGE_URL: &str = "lumen://about";
+
+pub const INTERNAL_PAGE_URLS: &[&str] = &[
+    HOME_PAGE_URL,
+    SETTINGS_PAGE_URL,
+    PRIVACY_PAGE_URL,
+    DOWNLOADS_PAGE_URL,
+    HISTORY_PAGE_URL,
+    BOOKMARKS_PAGE_URL,
+    ABOUT_PAGE_URL,
+];
+
+/// Returns the canonical `lumen://<page>` URL if `input` matches a known internal route
+/// (case-insensitive, optional trailing slash).
+pub fn canonical_internal_url(input: &str) -> Option<&'static str> {
+    let trimmed = input.trim().trim_end_matches('/');
+    let lower = trimmed.to_ascii_lowercase();
+    INTERNAL_PAGE_URLS.iter().copied().find(|&u| u == lower)
+}
 
 mod address;
 mod downloads;
