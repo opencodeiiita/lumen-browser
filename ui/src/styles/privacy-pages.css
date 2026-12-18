@@ -258,3 +258,10 @@
     flex: 0 0 auto;
   }
 }
+
+/* Visible focus ring for settings rail navigation */
+.settings-rail__item:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
