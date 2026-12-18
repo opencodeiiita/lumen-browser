@@ -323,3 +323,12 @@
     min-width: 0;
   }
 }
+
+/* Unified keyboard focus rings across toolbar controls */
+.toolbar .ui-icon-button:focus-visible,
+.toolbar .traffic:focus-visible,
+.toolbar-address .ui-field:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
