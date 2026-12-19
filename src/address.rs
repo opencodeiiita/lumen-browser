@@ -1,15 +1,18 @@
-use crate::{DEFAULT_SEARCH_PROVIDER, HOME_PAGE_URL, SETTINGS_PAGE_URL};
+use crate::{lumen_route_name, LUMEN_NOT_FOUND_URL, DEFAULT_SEARCH_PROVIDER};
 
 pub fn normalize_address(input: &str, search_provider: &str) -> Result<String, String> {
     let input = input.trim();
     if input.is_empty() {
         return Err("Enter a web address or search terms".into());
     }
-    if input == HOME_PAGE_URL || input == "lumen://home/" {
-        return Ok(HOME_PAGE_URL.to_string());
-    }
-    if input == SETTINGS_PAGE_URL || input == "lumen://settings/" {
-        return Ok(SETTINGS_PAGE_URL.to_string());
+    // Every lumen:// entry is owned by the browser. Known routes normalize to
+    // their canonical URL; unknown routes resolve to the safe internal
+    // not-found page and never fall through to a search query.
+    if input.to_ascii_lowercase().starts_with("lumen://") {
+        return Ok(match lumen_route_name(input) {
+            Some(page) => format!("lumen://{page}"),
+            None => LUMEN_NOT_FOUND_URL.to_string(),
+        });
     }
 
     // URL schemes are case-insensitive. Normalize only the scheme so the
@@ -92,6 +95,29 @@ mod tests {
                 normalize_address(input, SEARCH).is_err(),
                 "expected {input:?} to be rejected"
             );
+        }
+    }
+    #[test]
+    fn lumen_routes_normalize_to_canonical_and_unknown_to_not_found() {
+        for (input, expected) in [
+            ("lumen://home", "lumen://home"),
+            ("lumen://home/", "lumen://home"),
+            ("lumen://settings", "lumen://settings"),
+            ("lumen://settings/", "lumen://settings"),
+            ("lumen://privacy", "lumen://privacy"),
+            ("lumen://downloads", "lumen://downloads"),
+            ("lumen://history", "lumen://history"),
+            ("lumen://bookmarks", "lumen://bookmarks"),
+            ("lumen://about", "lumen://about"),
+            ("lumen://HOME", "lumen://home"),
+            ("lumen://SETTINGS", "lumen://settings"),
+            ("lumen://Privacy", "lumen://privacy"),
+            ("lumen://not-found", "lumen://not-found"),
+            ("lumen://unknown", "lumen://not-found"),
+            ("lumen://", "lumen://not-found"),
+            ("LUMEN://HOME", "lumen://home"),
+        ] {
+            assert_eq!(normalize_address(input, SEARCH).unwrap(), expected, "{input:?}");
         }
     }
 }

@@ -34,7 +34,8 @@ pub(super) fn show_main_menu(browser: &Rc<RefCell<Browser>>, _anchor: &gtk::Butt
     private.connect_activate(|_| open_private_window());
     let app = Rc::clone(browser);
     settings.connect_activate(move |_| open_settings(&app));
-    about.connect_activate(|_| show_about());
+    let app = Rc::clone(browser);
+    about.connect_activate(move |_| show_about_page(&app));
     let app = Rc::clone(browser);
     search_tabs.connect_activate(move |_| open_tab_search(&app));
     let app = Rc::clone(browser);

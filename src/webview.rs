@@ -151,6 +151,24 @@ pub(super) fn build_view(
                     .body(Cow::Owned(body))
                     .unwrap();
             }
+            // Internal lumen:// pages
+            if let Some(page) = lumen_routes::lumen_route_name(&format!("lumen://{relative}")) {
+                let body = lumen_routes::render_route_page(page, true).into_bytes();
+                return wry::http::Response::builder()
+                    .status(200)
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(Cow::Owned(body))
+                    .unwrap();
+            }
+            // Unknown lumen:// routes → not-found
+            if relative.starts_with("not-found") {
+                let body = lumen_routes::render_route_page("not-found", false).into_bytes();
+                return wry::http::Response::builder()
+                    .status(404)
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(Cow::Owned(body))
+                    .unwrap();
+            }
             let body = render_home_page(&app_for_home).into_bytes();
             wry::http::Response::builder()
                 .status(200)
@@ -317,7 +335,12 @@ pub(super) fn build_view(
                                         .and_then(|id| native_view_for_tab(&app_for_ipc, id))
                                 });
                                 if let Some(view) = view {
-                                    let _ = view.load_uri(&url);
+                                    if url.starts_with("lumen://") {
+                                        let route = url.strip_prefix("lumen://").unwrap_or_default();
+                                        open_lumen_route(&app_for_ipc, route);
+                                    } else {
+                                        let _ = view.load_uri(&url);
+                                    }
                                 }
                             }
                         }
@@ -351,6 +374,7 @@ pub(super) fn build_view(
                         bridge::BrowserCommand::OpenPrivacy => show_privacy(&app_for_ipc),
                         bridge::BrowserCommand::OpenHistory => show_history(&app_for_ipc),
                         bridge::BrowserCommand::OpenBookmarks => show_bookmarks(&app_for_ipc),
+                        bridge::BrowserCommand::OpenAbout => show_about_page(&app_for_ipc),
                         bridge::BrowserCommand::RestoreClosedTab => reopen_closed_tab(&app_for_ipc),
                         bridge::BrowserCommand::SetSitePermission { site, permission, allowed } => set_site_permission(&app_for_ipc, &site, &permission, allowed),
                         bridge::BrowserCommand::SaveNamedSession { name } => save_named_session(&app_for_ipc, &name),

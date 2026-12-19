@@ -128,6 +128,7 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
         bridge::BrowserCommand::OpenPrivacy => show_privacy(browser),
         bridge::BrowserCommand::OpenHistory => show_history(browser),
         bridge::BrowserCommand::OpenBookmarks => show_bookmarks(browser),
+        bridge::BrowserCommand::OpenAbout => show_about_page(browser),
         bridge::BrowserCommand::RestoreClosedTab => reopen_closed_tab(browser),
         bridge::BrowserCommand::SetSitePermission {
             site,

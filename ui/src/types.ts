@@ -95,6 +95,7 @@ export type BrowserCommand =
   | { type: 'openPrivacy' }
   | { type: 'openHistory' }
   | { type: 'openBookmarks' }
+  | { type: 'openAbout' }
   | { type: 'restoreClosedTab' }
   | { type: 'setSitePermission'; site: string; permission: string; allowed: boolean }
   | { type: 'saveNamedSession'; name: string }

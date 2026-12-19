@@ -11,12 +11,14 @@ mod instrumentation;
 mod layout_probe;
 mod library_pages;
 mod lifecycle;
+mod lumen_routes;
 mod native_chrome;
 mod navigation;
 mod persistence;
 mod preference_commands;
 mod privacy;
 mod react_chrome;
+mod route_actions;
 mod session_actions;
 mod settings_page;
 mod shell_bridge;
@@ -43,6 +45,7 @@ use instrumentation::{
 };
 use library_pages::{show_bookmarks, show_history};
 use lifecycle::open_private_window;
+use route_actions::{open_lumen_route, show_about_page};
 use lumen_browser::{
     assign_tab_group, choose_lru_victim, incomplete_download_error, normalize_address,
     read_then_release, save_data_atomic, Bookmark, ClosedTabEntry, HistoryEntry, NamedSession,
@@ -62,7 +65,7 @@ use session_actions::{
     apply_browser_gesture, delete_named_session, gesture_ipc_token, reopen_closed_tab,
     restore_named_session, save_named_session, toggle_bookmark, valid_keyboard_shortcut,
 };
-use settings_page::{set_chrome_theme, show_about, show_settings};
+use settings_page::{set_chrome_theme, show_settings};
 use shell_bridge::{
     apply_shell_command, build_shell_view, close_browser_window, minimize_browser_window,
     toggle_window_fullscreen,

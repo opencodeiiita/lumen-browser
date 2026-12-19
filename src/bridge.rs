@@ -56,6 +56,7 @@ pub enum BrowserCommand {
     OpenPrivacy,
     OpenHistory,
     OpenBookmarks,
+    OpenAbout,
     RestoreClosedTab,
     SetSitePermission {
         site: String,
