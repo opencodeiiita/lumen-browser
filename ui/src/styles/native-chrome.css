@@ -3,15 +3,16 @@
 .native-sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   width: 100%;
   min-width: 0;
   height: 100%;
   min-height: 100%;
-  padding: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-2);
   color: var(--text-primary);
   background: var(--bg-shell);
   font-size: var(--text-md);
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
 .native-sidebar.sidebar-right {
@@ -126,6 +127,11 @@
 .native-sidebar .tab-group-heading:hover {
   color: var(--text-primary);
   background: var(--bg-control-hover);
+}
+
+.native-sidebar .tab-group-heading:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: -2px;
 }
 
 .native-sidebar .pinned-heading {
@@ -310,7 +316,12 @@
 
 .native-sidebar.sidebar-collapsed .tab-item.active .tab-main {
   background: var(--bg-selected);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+
+.native-sidebar.sidebar-collapsed .tab-main:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: -2px;
 }
 
 .native-sidebar.sidebar-collapsed .tab-item.active::before {
@@ -382,12 +393,12 @@
 .native-toolbar {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   width: 100%;
   height: var(--toolbar-height);
   min-height: var(--toolbar-height);
   max-height: var(--toolbar-height);
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   overflow: visible;
   color: var(--text-primary);
   background: var(--bg-shell);
@@ -410,17 +421,17 @@
   gap: 2px;
   flex: 0 0 auto;
   height: var(--omnibox-height);
-  padding: 2px;
+  padding: 0;
   margin-right: var(--space-1);
-  background: var(--bg-control);
-  border: 1px solid var(--border-hairline);
+  background: transparent;
+  border: 0;
   border-radius: var(--radius-md);
 }
 
 .ui-icon-button.ui-variant-toolbar.window-control-button {
-  width: calc(var(--omnibox-height) - 6px);
-  height: calc(var(--omnibox-height) - 6px);
-  border-radius: var(--radius-sm);
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-md);
 }
 
 .toolbar-nav {
@@ -445,9 +456,10 @@
 }
 
 .native-toolbar .ui-field.omnibox:focus-within {
+  color: var(--text-secondary);
   background: var(--bg-control-hover);
-  border-color: var(--border-hairline);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-color: var(--accent-ring);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 @media (max-width: 100px) {

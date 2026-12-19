@@ -6,6 +6,7 @@
   .native-toolbar *,
   .sidebar,
   .sidebar *,
+  .toolbar,
   .toolbar *,
   .omnibox::after {
     transition: none !important;
@@ -19,6 +20,7 @@
 .reduce-motion .native-toolbar *,
 .reduce-motion .sidebar,
 .reduce-motion .sidebar *,
+.reduce-motion .toolbar,
 .reduce-motion .toolbar *,
 .reduce-motion .omnibox::after {
   transition: none !important;

@@ -148,7 +148,11 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
         <TextField
           inputRef={inputRef}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            editingAddress.current = true;
+            setEditing(true);
+            setValue(event.target.value);
+          }}
           onFocus={() => {
             editingAddress.current = true;
             setEditing(true);

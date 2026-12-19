@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bookmark, ChevronLeft, ChevronRight, Clock, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission, looksLikeSearchQuery } from '../../addressSubmission';
-import { formatCommittedAddress, isTabLoading } from './chromeState';
+import { formatCommittedAddress, isTabLoading, shouldKeepToolbarRevealed } from './chromeState';
 import { SearchEngineIcon } from './SearchEngineIcon';
 import { TabItem } from './TabItem';
 import { CommandPalette, DownloadsPill } from './BrowserOverlays';
@@ -28,15 +28,23 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
   const [state, setState] = useState<BrowserState | null>(null);
   const [omnibox, setOmnibox] = useState('');
   const [focused, setFocused] = useState(false);
+  const [toolbarHovered, setToolbarHovered] = useState(false);
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectOnFocusRef = useRef(false);
   useEffect(() => { bridge.getState().then(setState); return bridge.subscribe(setState); }, [bridge]);
   useEffect(() => {
     const shellWindow = window as Window & { __lumenOpenPalette?: () => void };
     shellWindow.__lumenOpenPalette = () => setPalette(true);
     return () => { delete shellWindow.__lumenOpenPalette; };
   }, []);
+  useLayoutEffect(() => {
+    if (selectOnFocusRef.current) {
+      inputRef.current?.select();
+      selectOnFocusRef.current = false;
+    }
+  }, [omnibox, focused]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -51,9 +59,11 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
       const matches = (key: keyof NonNullable<BrowserState['keyboardShortcuts']>, fallback: string) => matchesShortcut(event, shortcuts?.[key], fallback);
       if (matches('focusAddress', 'Ctrl+L')) {
         event.preventDefault();
+        const activeTab = state?.tabs.find((tab) => tab.active) ?? state?.tabs[0];
+        if (activeTab) setOmnibox(activeTab.url);
+        selectOnFocusRef.current = true;
         setFocused(true);
         inputRef.current?.focus();
-        inputRef.current?.select();
       } else if (matches('commandPalette', 'Ctrl+K')) {
         event.preventDefault();
         setPalette(true);
@@ -78,6 +88,11 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
     : <PagePanel state={state} bridge={bridge} />;
   const active = state.tabs.find((tab) => tab.active) ?? state.tabs[0];
   const loading = isTabLoading(active, state.isLoading);
+  const stayRevealed = shouldKeepToolbarRevealed({
+    hovered: toolbarHovered,
+    editing: focused,
+    toolbarRevealed: state.toolbarRevealed,
+  });
   const visibleTabs = state.tabs.filter((tab) => tab.workspaceId === state.activeWorkspaceId);
   const submit = () => {
     const command = addressSubmission(omnibox);
@@ -157,7 +172,11 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
         </div>
       </aside>
       <main className="main-pane">
-        <header className={`toolbar${loading ? ' is-loading' : ''}`}>
+        <header
+          className={`toolbar${state.minimalChrome ? ' address-auto-hide' : ''}${stayRevealed ? ' revealed' : ''}${loading ? ' is-loading' : ''}`}
+          onPointerEnter={() => setToolbarHovered(true)}
+          onPointerLeave={() => setToolbarHovered(false)}
+        >
           <div className="window-controls" aria-label="Window controls">
             <button className="traffic close" aria-label="Close window" title="Close window" onClick={() => bridge.dispatch({ type: 'windowClose' })} />
             <button className="traffic minimize" aria-label="Minimize window" title="Minimize window" onClick={() => bridge.dispatch({ type: 'windowMinimize' })} />
@@ -183,8 +202,12 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
             <TextField
               inputRef={inputRef}
               value={focused ? omnibox : formatCommittedAddress(active)}
-              onChange={(event) => setOmnibox(event.target.value)}
-              onFocus={() => { setFocused(true); setOmnibox(active.url); }}
+              onChange={(event) => { setFocused(true); setOmnibox(event.target.value); }}
+              onFocus={() => {
+                selectOnFocusRef.current = true;
+                setFocused(true);
+                setOmnibox(active.url);
+              }}
               onBlur={() => setFocused(false)}
               aria-label="Address and search"
               placeholder="Search or enter address"
