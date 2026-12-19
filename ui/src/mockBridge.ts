@@ -120,6 +120,7 @@ export class MockBridge implements BrowserBridge {
       case 'openPrivacy': this.state.settingsOpen = true; this.state.panelPage = 'privacy'; break;
       case 'openHistory': this.state.settingsOpen = true; this.state.panelPage = 'history'; break;
       case 'openBookmarks': this.state.settingsOpen = true; this.state.panelPage = 'bookmarks'; break;
+      case 'openAbout': this.state.settingsOpen = true; this.state.panelPage = 'about'; break;
       case 'restoreClosedTab': this.state.recentlyClosedCount = Math.max(0, (this.state.recentlyClosedCount ?? 1) - 1); break;
       case 'saveNamedSession': {
         const session = { name: command.name, tabs: this.state.tabs.map(({ title, url, pinned, group }) => ({ title, url, pinned: !!pinned, group })) };
