@@ -67,16 +67,19 @@ export function InternalPageShell({
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         searchRef.current?.focus();
+      } else if (event.key === 'Escape' && document.activeElement === searchRef.current && query) {
+        event.preventDefault();
+        setQuery('');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [query]);
   return (
     <div className={shellClasses(state, `internal-page${state.minimalChrome ? ' top-flush' : ''}`)} style={shellStyle(state)}>
       <header className="internal-header">
         <div className="internal-brand">
-          <span className="internal-logo"><Icon as={Route} size="sm" /></span>
+          <span className="internal-logo" aria-hidden="true"><Icon as={Route} size="sm" /></span>
           <div className="internal-heading">
             <h1>{title}</h1>
             <p>{description}</p>
@@ -88,7 +91,11 @@ export function InternalPageShell({
             inputRef={searchRef}
             containerClassName="internal-search"
             leading={<Icon as={Search} size="sm" />}
-            trailing={<kbd>Ctrl K</kbd>}
+            trailing={query ? (
+              <button type="button" className="internal-search__clear" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus(); }}>
+                <Icon as={X} size="xs" />
+              </button>
+            ) : <kbd>Ctrl K</kbd>}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={`Search ${title.toLowerCase()}`}
@@ -100,9 +107,9 @@ export function InternalPageShell({
         </div>
       </header>
       {toolbar ? <div className="internal-toolbar">{toolbar}</div> : null}
-      <div className={`internal-content ${contentClassName}`.trim()}>
+      <main className={`internal-content ${contentClassName}`.trim()}>
         {children(query)}
-      </div>
+      </main>
     </div>
   );
 }
