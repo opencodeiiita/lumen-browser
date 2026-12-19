@@ -1,15 +1,27 @@
 pub const DEFAULT_SEARCH_PROVIDER: &str = "https://duckduckgo.com/?q={query}";
 pub const HOME_PAGE_URL: &str = "lumen://home";
 pub const SETTINGS_PAGE_URL: &str = "lumen://settings";
+pub const PRIVACY_PAGE_URL: &str = "lumen://privacy";
+pub const DOWNLOADS_PAGE_URL: &str = "lumen://downloads";
+pub const HISTORY_PAGE_URL: &str = "lumen://history";
+pub const BOOKMARKS_PAGE_URL: &str = "lumen://bookmarks";
+pub const ABOUT_PAGE_URL: &str = "lumen://about";
+/// Canonical route shown when an unknown `lumen://` name is entered. It is a
+/// safe internal page and must never fall through to a search query.
+pub const LUMEN_NOT_FOUND_URL: &str = "lumen://not-found";
 
 mod address;
 mod downloads;
+mod lumen_routes;
 mod preferences;
 mod profile;
 mod session;
 
 pub use address::normalize_address;
 pub use downloads::incomplete_download_error;
+pub use lumen_routes::{
+    lumen_route_name, panel_page_for_route, render_route_page, route_title, LUMEN_PAGE_NAMES,
+};
 pub use preferences::Preferences;
 pub use profile::{
     decode_data, encode_data, save_data_atomic, Bookmark, HistoryEntry, PersistentData,
