@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Database, Download, ExternalLink, Folder, Grid2X2, List, Loader2, Lock, Shield, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { version as APP_VERSION } from '../../../package.json';
+import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Database, Download, ExternalLink, Folder, Grid2X2, List, Loader2, Lock, Monitor, Route, Shield, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { dataRangeOptions } from '../settings/settingsData';
 import { EmptyState } from './EmptyState';
@@ -341,6 +342,48 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
     );
   };
 
+  const renderAboutPage = () => (
+    <div className="about-page">
+      <div className="stat-grid">
+        <div className="stat-card stat-card--accent">
+          <span className="stat-card__icon"><Icon as={Route} size="md" /></span>
+          <div><small>Version</small><strong>{APP_VERSION}</strong></div>
+        </div>
+        <div className="stat-card">
+          <span className="stat-card__icon"><Icon as={Database} size="md" /></span>
+          <div><small>Profile</small><strong>{state.isPrivate ? 'Private' : 'Default'}</strong></div>
+        </div>
+        <div className="stat-card">
+          <span className="stat-card__icon"><Icon as={Monitor} size="md" /></span>
+          <div><small>Renderer</small><strong>WebKitGTK</strong></div>
+        </div>
+        <div className="stat-card">
+          <span className="stat-card__icon"><Icon as={Shield} size="md" /></span>
+          <div><small>Sandbox</small><strong>{state.engine.sandbox ? 'Enabled' : 'Unavailable'}</strong></div>
+        </div>
+      </div>
+      <SettingCard title="About Lumen" description="Lumen is a fast, private browser built with Rust, GTK, and React.">
+        <SettingsRow label="Project" description="Source code and issue tracker.">
+          <a href="https://github.com/opencodeiiita/lumen-browser" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>github.com/opencodeiiita/lumen-browser</a>
+        </SettingsRow>
+        <SettingsRow label="License" description="Open source under the MIT license.">
+          <span>MIT</span>
+        </SettingsRow>
+        <SettingsRow label="Security model" description="Strict process isolation; renderer runs in a sandboxed child process.">
+          <span>Process isolation + sandboxed renderer</span>
+        </SettingsRow>
+      </SettingCard>
+      <SettingCard title="Engine" description="Powered by WebKitGTK.">
+        <SettingsRow label="Engine" description="WebKitGTK 4.1 rendering engine.">
+          <span>WebKitGTK 4.1</span>
+        </SettingsRow>
+        <SettingsRow label="Renderer memory" description="Approximate memory reported by the engine.">
+          <span>{state.engine.memoryMiB != null ? `${state.engine.memoryMiB} MiB` : '—'}</span>
+        </SettingsRow>
+      </SettingCard>
+    </div>
+  );
+
   return (
     <InternalPageShell key={page} state={state} bridge={bridge} page={page} title={meta.title} description={meta.description}>
       {(query) => {
@@ -349,6 +392,7 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
           case 'history': return renderHistory(query);
           case 'bookmarks': return renderBookmarks(query);
           case 'privacy': return renderPrivacyPage(query);
+          case 'about': return renderAboutPage();
           default: return renderDownloads(query);
         }
       }}
