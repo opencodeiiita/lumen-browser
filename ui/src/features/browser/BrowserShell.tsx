@@ -87,12 +87,13 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
     inputRef.current?.blur();
   };
   const filteredTabs = state.tabs.filter((tab) => `${tab.title} ${tab.host}`.toLowerCase().includes(query.toLowerCase()));
+  const activeDownloadCount = state.downloads.filter((item) => item.status === 'downloading').length || state.downloads.length;
   return (
     <div
       className={shellClasses(state, `browser-shell layout-${state.layout} sidebar-${state.sidebarSide}`)}
       style={shellStyle(state)}
     >
-      <aside className={`sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}`}>
+      <aside className={`sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}`} aria-label="Tab sidebar">
         <div className="brand">
           <Icon as={Route} />
           <span>Lumen</span>
@@ -139,16 +140,18 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
             variant="ghost"
             className="footer-action"
             title="Downloads"
+            aria-label="Downloads"
             onClick={() => bridge.dispatch({ type: 'openDownloads' })}
           >
             <Icon as={Download} size="sm" />
             <span>Downloads</span>
-            {state.downloads.length > 0 ? <b>1</b> : null}
+            {state.downloads.length > 0 ? <b>{activeDownloadCount}</b> : null}
           </Button>
           <Button
             variant="ghost"
             className="footer-action"
             title="Settings"
+            aria-label="Settings"
             onClick={() => bridge.dispatch({ type: 'openSettings' })}
           >
             <Icon as={Settings} size="sm" />
@@ -157,11 +160,11 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
         </div>
       </aside>
       <main className="main-pane">
-        <header className={`toolbar${loading ? ' is-loading' : ''}`}>
+        <header className={`toolbar${loading ? ' is-loading' : ''}`} data-loading={loading ? 'true' : undefined} aria-label="Browser toolbar">
           <div className="window-controls" aria-label="Window controls">
-            <button className="traffic close" aria-label="Close window" title="Close window" onClick={() => bridge.dispatch({ type: 'windowClose' })} />
-            <button className="traffic minimize" aria-label="Minimize window" title="Minimize window" onClick={() => bridge.dispatch({ type: 'windowMinimize' })} />
-            <button className="traffic maximize" aria-label="Toggle fullscreen" title="Toggle fullscreen" onClick={() => bridge.dispatch({ type: 'windowMaximize' })} />
+            <button type="button" className="traffic close" aria-label="Close window" title="Close window" onClick={() => bridge.dispatch({ type: 'windowClose' })} />
+            <button type="button" className="traffic minimize" aria-label="Minimize window" title="Minimize window" onClick={() => bridge.dispatch({ type: 'windowMinimize' })} />
+            <button type="button" className="traffic maximize" aria-label="Toggle fullscreen" title="Toggle fullscreen" onClick={() => bridge.dispatch({ type: 'windowMaximize' })} />
           </div>
           <div className="toolbar-nav" role="group" aria-label="Navigation">
             <IconButton label="Back" title={state.canBack ? 'Back' : 'No previous page'} variant="toolbar" disabled={!state.canBack} onClick={() => bridge.dispatch({ type: 'back', id: active.id })}>
@@ -179,7 +182,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
               {loading ? <Icon as={X} /> : <Icon as={RotateCw} />}
             </IconButton>
           </div>
-          <form className="toolbar-address" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+          <form className="toolbar-address" aria-busy={loading || undefined} onSubmit={(event) => { event.preventDefault(); submit(); }}>
             <TextField
               inputRef={inputRef}
               value={focused ? omnibox : formatCommittedAddress(active)}
@@ -193,12 +196,14 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
               containerClassName={`omnibox${loading ? ' is-loading' : ''}`}
             />
           </form>
-          <IconButton label="Open command palette" variant="toolbar" onClick={() => setPalette(true)}>
-            <Icon as={Command} />
-          </IconButton>
-          <IconButton label="Main menu" variant="toolbar" onClick={() => bridge.dispatch({ type: 'openMenu' })}>
-            <Icon as={Ellipsis} />
-          </IconButton>
+          <div className="toolbar-actions" role="group" aria-label="Browser actions">
+            <IconButton label="Open command palette" variant="toolbar" onClick={() => setPalette(true)}>
+              <Icon as={Command} />
+            </IconButton>
+            <IconButton label="Main menu" variant="toolbar" onClick={() => bridge.dispatch({ type: 'openMenu' })}>
+              <Icon as={Ellipsis} />
+            </IconButton>
+          </div>
         </header>
         {focused ? (
           <Popover label="Address suggestions" role="dialog" className="omnibox-popover">

@@ -5,11 +5,16 @@
   background: var(--bg-shell);
 }
 
-.sidebar {
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-3) var(--space-3);
-  background: var(--bg-shell);
-  transition: width var(--motion-base) var(--ease-standard);
+.high-contrast .tab-item.active,
+.high-contrast .ui-field.omnibox:focus-within {
+  border-color: var(--focus-color);
+}
+
+.strong-focus .tab-main:focus-visible,
+.strong-focus .toolbar .ui-icon-button:focus-visible,
+.strong-focus .native-toolbar .ui-icon-button:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: -2px;
 }
 
 .section-label,

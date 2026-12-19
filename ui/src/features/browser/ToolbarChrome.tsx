@@ -84,6 +84,7 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
     <div
       className={classes}
       style={shellStyle(state)}
+      data-loading={loading ? 'true' : undefined}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const target = event.target as HTMLElement | null;
@@ -140,6 +141,7 @@ export function ToolbarChrome({ state, bridge }: { state: BrowserState; bridge: 
       </div>
       <form
         className="toolbar-address"
+        aria-busy={loading || undefined}
         onSubmit={(event) => {
           event.preventDefault();
           submit();

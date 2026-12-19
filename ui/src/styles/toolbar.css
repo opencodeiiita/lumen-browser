@@ -1,5 +1,14 @@
 /* --------------------------------------------------------------- toolbar */
 
+@keyframes lumen-omnibox-loading {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
 .main-pane {
   position: relative;
   display: flex;
@@ -18,8 +27,24 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+.toolbar-nav,
+.toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.toolbar .ui-icon-button:disabled,
+.native-toolbar .ui-icon-button:disabled {
+  color: var(--text-disabled);
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .window-controls {
   display: flex;
+  align-items: center;
   gap: 6px;
   margin-right: var(--space-1);
 }
@@ -29,6 +54,16 @@
   height: 11px;
   padding: 0;
   border-radius: 50%;
+  transition: filter var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+}
+
+.traffic:hover {
+  filter: brightness(1.08);
+}
+
+.traffic:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
 }
 
 .traffic.close {
@@ -59,6 +94,33 @@
 .omnibox {
   position: relative;
   min-width: 0;
+  height: var(--omnibox-height);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  background: var(--bg-control);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+
+.ui-field.omnibox:hover {
+  background: var(--bg-control-hover);
+  border-color: var(--border-strong);
+}
+
+.ui-field.omnibox:focus-within {
+  background: var(--bg-elevated);
+  border-color: var(--focus-color);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.toolbar-loading-icon {
+  color: var(--accent);
+  animation: lumen-spin 0.85s linear infinite;
 }
 
 .omnibox.is-loading::after {
@@ -84,17 +146,32 @@
 }
 
 .omnibox kbd {
+  padding: 2px 5px;
   color: var(--text-tertiary);
-  font: var(--text-2xs) var(--font-mono);
+  background: var(--bg-shell);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xs);
+  font: var(--weight-medium) var(--text-2xs) var(--font-mono);
+  line-height: 1.2;
+}
+
+.reduce-motion .toolbar-loading-icon,
+.reduce-motion .ui-field.omnibox.is-loading::after {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-loading-icon,
+  .ui-field.omnibox.is-loading::after {
+    animation: none;
+  }
 }
 
 .viewport-frame {
   flex: 1;
-  margin: 0 6px 6px;
+  margin: 0;
   overflow: hidden;
   background: var(--bg-content);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
 }
 
 .page-ghost {
@@ -120,7 +197,7 @@
   margin: 15vh 0 var(--space-2);
   font-size: var(--text-title);
   font-weight: var(--weight-medium);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
 .page-ghost p {
@@ -143,8 +220,8 @@
 .omnibox-popover {
   position: absolute;
   z-index: 4;
-  top: 50px;
-  right: 75px;
+  top: calc(var(--toolbar-height) + 2px);
+  right: 76px;
   left: 120px;
 }
 
@@ -158,8 +235,8 @@
   bottom: var(--space-4);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 9px 10px;
+  gap: var(--space-3);
+  padding: var(--space-3);
   background: var(--bg-elevated);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
@@ -208,8 +285,8 @@
 }
 
 .layout-compact .toolbar {
-  min-height: 40px;
-  padding: 6px var(--space-3);
+  min-height: 44px;
+  padding: 4px var(--space-3);
 }
 
 .layout-compact .viewport-frame {
@@ -217,14 +294,14 @@
 }
 
 .layout-compact .window-controls {
-  margin-right: 5px;
+  margin-right: var(--space-1);
 }
 
 .sidebar-right {
   flex-direction: row-reverse;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 720px) {
   .sidebar {
     flex-basis: 56px;
     width: 56px;
@@ -234,6 +311,7 @@
 
   .sidebar span:not(.favicon):not(.favicon-fallback),
   .sidebar .section-label,
+  .sidebar .workspace > span:not(.workspace-dot),
   .sidebar .workspace svg,
   .sidebar .footer-action span,
   .sidebar .footer-action b,
