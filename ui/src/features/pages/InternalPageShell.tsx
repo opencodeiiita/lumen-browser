@@ -11,6 +11,7 @@ const browserPages = [
   ['privacy', 'Privacy & Security', 'openPrivacy', ShieldCheck],
   ['history', 'History', 'openHistory', Clock],
   ['bookmarks', 'Bookmarks', 'openBookmarks', Bookmark],
+  ['about', 'About', 'openAbout', Route],
 ] as const;
 
 export const pageMeta: Record<NonNullable<BrowserState['panelPage']>, { title: string; description: string }> = {
@@ -19,6 +20,7 @@ export const pageMeta: Record<NonNullable<BrowserState['panelPage']>, { title: s
   privacy: { title: 'Privacy & Security', description: 'Protection, permissions and the data sites leave behind.' },
   history: { title: 'History', description: 'Everything you have visited, grouped by day.' },
   bookmarks: { title: 'Bookmarks', description: 'Saved pages, organised by site.' },
+  about: { title: 'About Lumen', description: 'Lumen Browser information and system details.' },
 };
 
 
