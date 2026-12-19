@@ -35,11 +35,7 @@ pub(super) fn navigate_from_address(browser: &Rc<RefCell<Browser>>) {
     focus_active_page(browser);
 }
 pub(super) fn allowed_navigation(url: &str) -> bool {
-    if url == lumen_browser::HOME_PAGE_URL
-        || url == "lumen://home/"
-        || url == lumen_browser::SETTINGS_PAGE_URL
-        || url == "lumen://settings/"
-    {
+    if lumen_browser::canonical_internal_url(url).is_some() {
         return true;
     }
     if url.starts_with("file://") {
