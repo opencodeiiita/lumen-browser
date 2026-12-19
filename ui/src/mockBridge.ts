@@ -1,5 +1,5 @@
 import type { BrowserBridge, BrowserCommand, BrowserState } from './types';
-import { normalizeMockAddress } from './addressSubmission';
+import { lumenRouteName, normalizeMockAddress } from './addressSubmission';
 
 const seed: BrowserState = {
   tabs: [
@@ -51,7 +51,26 @@ export class MockBridge implements BrowserBridge {
         const id = `tab-${Date.now()}`; this.state.tabs = this.state.tabs.map((tab) => ({ ...tab, active: false }));
         this.state.tabs.push({ id, title: 'New tab', host: 'duckduckgo.com', url: command.url ?? 'https://duckduckgo.com', workspaceId: this.state.activeWorkspaceId, active: true }); break;
       }
-      case 'navigate': if (active) { const url = normalizeMockAddress(command.url, this.state.searchProvider); if (url) { active.url = url; active.host = new URL(url).host || url; active.title = active.host; } } break;
+      case 'navigate': if (active) {
+        const url = normalizeMockAddress(command.url, this.state.searchProvider);
+        if (url) {
+          active.url = url;
+          if (url.startsWith('lumen://')) {
+            const route = lumenRouteName(url);
+            active.host = url;
+            active.title = route ? route[0].toUpperCase() + route.slice(1) : 'Page not found';
+            if (route === 'settings' || route === 'privacy' || route === 'downloads' || route === 'history' || route === 'bookmarks') {
+              this.state.settingsOpen = true;
+              this.state.panelPage = route;
+            } else {
+              this.state.settingsOpen = false;
+            }
+          } else {
+            active.host = new URL(url).host || url;
+            active.title = active.host;
+          }
+        }
+      } break;
       case 'reload': if (active) active.loading = true; window.setTimeout(() => { if (active) active.loading = false; this.emit(); }, 400); break;
       case 'back': this.state.canBack = false; break;
       case 'forward': this.state.canForward = true; break;
