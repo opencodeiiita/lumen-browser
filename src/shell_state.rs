@@ -54,14 +54,20 @@ pub(super) fn shell_state(browser: &Browser) -> serde_json::Value {
         .tabs
         .iter()
         .find(|t| Some(t.id) == browser.active_id)
-        .and_then(|t| t.view.as_ref())
-        .is_some_and(|v| v.webview().can_go_back());
+        .is_some_and(|t| {
+            t.history.can_go_back()
+                || (!is_shell_internal_url(&t.state.url)
+                    && t.view.as_ref().is_some_and(|v| v.webview().can_go_back()))
+        });
     let can_forward = browser
         .tabs
         .iter()
         .find(|t| Some(t.id) == browser.active_id)
-        .and_then(|t| t.view.as_ref())
-        .is_some_and(|v| v.webview().can_go_forward());
+        .is_some_and(|t| {
+            t.history.can_go_forward()
+                || (!is_shell_internal_url(&t.state.url)
+                    && t.view.as_ref().is_some_and(|v| v.webview().can_go_forward()))
+        });
     let is_loading = browser
         .tabs
         .iter()
@@ -121,6 +127,7 @@ pub(super) fn shell_state(browser: &Browser) -> serde_json::Value {
         "homeShowFavorites": browser.preferences.home_show_favorites,
         "homeShowHistory": browser.preferences.home_show_history,
         "customWallpapers": custom_wallpapers,
+        "version": env!("CARGO_PKG_VERSION"),
         "settingsOpen": browser.settings_open,
         "panelPage": browser.panel_page,
         "bookmarks": browser.bookmarks,

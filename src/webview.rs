@@ -28,11 +28,23 @@ fn apply_page_finished(browser: &Rc<RefCell<Browser>>, id: u64, loaded_url: &str
             _ => 0,
         };
     }
+    let active_on_shell_route = app
+        .tabs
+        .iter()
+        .find(|tab| tab.id == id)
+        .is_some_and(|tab| is_shell_internal_url(&tab.state.url));
+    if active_on_shell_route {
+        drop(app);
+        update_loading_overlay(browser);
+        notify_shell(browser);
+        return;
+    }
     if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == id) {
         tab.loading = false;
         tab.load_progress = 1.0;
         tab.state.url = loaded_url.clone();
         tab.state.residency = TabResidency::Live;
+        tab.history.push(loaded_url.clone());
     }
     if let Some(tab) = app.session.tabs.iter_mut().find(|tab| tab.id == id) {
         tab.url = loaded_url.clone();
@@ -151,11 +163,20 @@ pub(super) fn build_view(
                     .body(Cow::Owned(body))
                     .unwrap();
             }
-            let body = render_home_page(&app_for_home).into_bytes();
+            let host = request.uri().host().unwrap_or_default().to_ascii_lowercase();
+            if host == "home" && relative.is_empty() {
+                let body = render_home_page(&app_for_home).into_bytes();
+                return wry::http::Response::builder()
+                    .status(200)
+                    .header("Content-Type", "text/html; charset=utf-8")
+                    .body(Cow::Owned(body))
+                    .unwrap();
+            }
+            let not_found = b"<!doctype html><meta charset=utf-8><title>Page not found</title><body style='font-family:system-ui,sans-serif;padding:40px'><h1>Page not found</h1><p>This internal route is unavailable.</p></body>";
             wry::http::Response::builder()
-                .status(200)
+                .status(404)
                 .header("Content-Type", "text/html; charset=utf-8")
-                .body(Cow::Owned(body))
+                .body(Cow::Owned(not_found.to_vec()))
                 .unwrap()
         })
         .with_download_started_handler(move |source, destination| {
@@ -351,6 +372,7 @@ pub(super) fn build_view(
                         bridge::BrowserCommand::OpenPrivacy => show_privacy(&app_for_ipc),
                         bridge::BrowserCommand::OpenHistory => show_history(&app_for_ipc),
                         bridge::BrowserCommand::OpenBookmarks => show_bookmarks(&app_for_ipc),
+                        bridge::BrowserCommand::OpenAbout => open_about(&app_for_ipc),
                         bridge::BrowserCommand::RestoreClosedTab => reopen_closed_tab(&app_for_ipc),
                         bridge::BrowserCommand::SetSitePermission { site, permission, allowed } => set_site_permission(&app_for_ipc, &site, &permission, allowed),
                         bridge::BrowserCommand::SaveNamedSession { name } => save_named_session(&app_for_ipc, &name),
@@ -434,7 +456,14 @@ pub(super) fn build_view(
             let Some(url) = message.get("url").and_then(serde_json::Value::as_str) else {
                 return;
             };
-            if allowed_navigation(url) {
+            let source_url = app_for_ipc
+                .borrow()
+                .tabs
+                .iter()
+                .find(|tab| tab.id == id)
+                .map(|tab| tab.state.url.clone())
+                .unwrap_or_default();
+            if allowed_navigation(url) && can_page_navigate_to(&source_url, url, false) {
                 add_tab(&app_for_ipc, url.to_string());
             } else {
                 app_for_ipc
@@ -498,24 +527,34 @@ pub(super) fn build_view(
             if std::env::var_os("LUMEN_PREVIEW").is_some() {
                 eprintln!("NAVIGATION_REQUEST url={candidate}");
             }
-            let from_remote = {
-                let app = app_for_nav.borrow();
-                app.active_id
-                    .and_then(|active| app.tabs.iter().find(|tab| tab.id == active))
-                    .map(|tab| {
-                        tab.state.url.starts_with("http://")
-                            || tab.state.url.starts_with("https://")
-                    })
-                    .unwrap_or(false)
+            let (source_url, trusted_internal) = {
+                let mut app = app_for_nav.borrow_mut();
+                let source = app
+                    .tabs
+                    .iter()
+                    .find(|tab| tab.id == id)
+                    .map(|tab| tab.state.url.clone())
+                    .unwrap_or_default();
+                let candidate_canonical = InternalRoute::parse(&candidate)
+                    .map(|route| route.canonical_url());
+                let trusted = candidate_canonical.as_ref().is_some_and(|canonical| {
+                    if app.pending_trusted_internal_url.as_deref() == Some(canonical.as_str()) {
+                        app.pending_trusted_internal_url = None;
+                        true
+                    } else {
+                        false
+                    }
+                });
+                (source, trusted)
             };
             let allowed = allowed_navigation(&candidate)
-                && !(from_remote && candidate.starts_with("file://"));
+                && can_page_navigate_to(&source_url, &candidate, trusted_internal);
             if !allowed {
                 eprintln!("NAVIGATION_DENIED url={candidate}");
                 app_for_nav
                     .borrow()
                     .status
-                    .set_text("Navigation denied: local fixtures only");
+                    .set_text("Navigation denied by browsing policy");
             }
             allowed
         })
@@ -674,7 +713,7 @@ pub(super) fn build_view(
     if privacy_for_url {
         install_controlled_privacy_filter(&native);
     }
-    if url != lumen_browser::SETTINGS_PAGE_URL {
+    if !is_shell_internal_url(url) {
         let _ = view.load_url(url);
     }
     view

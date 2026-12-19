@@ -1,15 +1,19 @@
 pub const DEFAULT_SEARCH_PROVIDER: &str = "https://duckduckgo.com/?q={query}";
-pub const HOME_PAGE_URL: &str = "lumen://home";
-pub const SETTINGS_PAGE_URL: &str = "lumen://settings";
 
 mod address;
 mod downloads;
+mod internal_routes;
 mod preferences;
 mod profile;
 mod session;
 
 pub use address::normalize_address;
 pub use downloads::incomplete_download_error;
+pub use internal_routes::{
+    can_page_navigate_to, is_lumen_shell_url, is_lumen_url, is_shell_internal_url, InternalRoute,
+    TabHistory, ABOUT_PAGE_URL, BOOKMARKS_PAGE_URL, CANONICAL_INTERNAL_ROUTES, DOWNLOADS_PAGE_URL,
+    HISTORY_PAGE_URL, HOME_PAGE_URL, PRIVACY_PAGE_URL, SETTINGS_PAGE_URL,
+};
 pub use preferences::Preferences;
 pub use profile::{
     decode_data, encode_data, save_data_atomic, Bookmark, HistoryEntry, PersistentData,

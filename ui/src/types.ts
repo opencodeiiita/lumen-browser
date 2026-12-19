@@ -64,8 +64,9 @@ export interface BrowserState {
   homeShowFavorites?: boolean;
   homeShowHistory?: boolean;
   customWallpapers?: string[];
+  version?: string;
   settingsOpen: boolean;
-  panelPage?: 'settings' | 'downloads' | 'privacy' | 'history' | 'bookmarks';
+  panelPage?: 'settings' | 'downloads' | 'privacy' | 'history' | 'bookmarks' | 'about' | 'not-found';
   bookmarks?: { title: string; url: string; added_at: number }[];
   history?: { title: string; url: string; visited_at: number }[];
   protectionEnabled?: boolean;
@@ -95,6 +96,7 @@ export type BrowserCommand =
   | { type: 'openPrivacy' }
   | { type: 'openHistory' }
   | { type: 'openBookmarks' }
+  | { type: 'openAbout' }
   | { type: 'restoreClosedTab' }
   | { type: 'setSitePermission'; site: string; permission: string; allowed: boolean }
   | { type: 'saveNamedSession'; name: string }

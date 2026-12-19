@@ -5,10 +5,22 @@ use lumen_browser::{
 
 #[test]
 fn address_bar_distinguishes_urls_domains_searches_and_unsupported_schemes() {
-    assert_eq!(
-        lumen_browser::normalize_address("lumen://settings/", "https://search/?q={query}").unwrap(),
-        lumen_browser::SETTINGS_PAGE_URL
-    );
+    for (input, expected) in [
+        ("lumen://home/", lumen_browser::HOME_PAGE_URL),
+        ("LUMEN://Settings/", lumen_browser::SETTINGS_PAGE_URL),
+        ("lumen://privacy", lumen_browser::PRIVACY_PAGE_URL),
+        ("lumen://DOWNLOADS/", lumen_browser::DOWNLOADS_PAGE_URL),
+        ("lumen://history", lumen_browser::HISTORY_PAGE_URL),
+        ("lumen://bookmarks/", lumen_browser::BOOKMARKS_PAGE_URL),
+        ("lumen://about", lumen_browser::ABOUT_PAGE_URL),
+        ("lumen://unknown/", "lumen://unknown"),
+        ("LUMEN://Foo/Bar/", "lumen://foo/Bar"),
+    ] {
+        assert_eq!(
+            lumen_browser::normalize_address(input, "https://search/?q={query}").unwrap(),
+            expected
+        );
+    }
     assert_eq!(
         lumen_browser::normalize_address("https://docs.rs", "https://search/?q={query}").unwrap(),
         "https://docs.rs"
@@ -25,6 +37,29 @@ fn address_bar_distinguishes_urls_domains_searches_and_unsupported_schemes() {
         lumen_browser::normalize_address("javascript:alert(1)", "https://search/?q={query}")
             .is_err()
     );
+    assert!(
+        lumen_browser::normalize_address("lumen-shell://index.html", "https://search/?q={query}")
+            .is_err()
+    );
+}
+
+#[test]
+fn session_round_trip_preserves_canonical_internal_routes() {
+    let mut session = SessionState::new(lumen_browser::HOME_PAGE_URL);
+    for route in [
+        lumen_browser::SETTINGS_PAGE_URL,
+        lumen_browser::PRIVACY_PAGE_URL,
+        lumen_browser::DOWNLOADS_PAGE_URL,
+        lumen_browser::HISTORY_PAGE_URL,
+        lumen_browser::BOOKMARKS_PAGE_URL,
+        lumen_browser::ABOUT_PAGE_URL,
+    ] {
+        session.add_tab(route);
+    }
+    session.active = 2;
+    let restored = decode_session(&encode_session(&session).unwrap()).unwrap();
+    assert_eq!(restored, session);
+    assert_eq!(restored.tabs[restored.active].url, lumen_browser::PRIVACY_PAGE_URL);
 }
 
 #[test]

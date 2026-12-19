@@ -56,6 +56,7 @@ pub enum BrowserCommand {
     OpenPrivacy,
     OpenHistory,
     OpenBookmarks,
+    OpenAbout,
     RestoreClosedTab,
     SetSitePermission {
         site: String,
@@ -181,6 +182,24 @@ mod tests {
         let body = r#"{"kind":"browser-command","command":{"type":"createTab"}}"#;
         assert!(parse_trusted(body, Some("file")).is_none());
         assert!(parse_trusted(body, Some("https")).is_none());
+        assert!(parse_trusted(body, Some("http")).is_none());
+        assert!(parse_trusted(body, Some("lumen")).is_none());
+    }
+
+    #[test]
+    fn accepts_internal_route_commands_from_trusted_shell() {
+        for action in [
+            "openSettings",
+            "openPrivacy",
+            "openDownloads",
+            "openHistory",
+            "openBookmarks",
+            "openAbout",
+        ] {
+            let body = format!(r#"{{"kind":"browser-command","command":{{"type":"{action}"}}}}"#);
+            assert!(parse_trusted(&body, Some("lumen-shell")).is_some());
+            assert!(parse_trusted(&body, Some("https")).is_none());
+        }
     }
 
     #[test]

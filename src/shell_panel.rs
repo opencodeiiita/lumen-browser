@@ -1,64 +1,121 @@
 use super::*;
 
 pub(super) fn open_settings(browser: &Rc<RefCell<Browser>>) {
-    browser.borrow_mut().panel_page = "settings".into();
-    open_page_panel(browser);
+    if browser.borrow().settings_host.is_none() {
+        show_settings(browser);
+        return;
+    }
+    navigate_active_tab_to_url(browser, SETTINGS_PAGE_URL.into());
+}
+
+pub(super) fn open_about(browser: &Rc<RefCell<Browser>>) {
+    if browser.borrow().settings_host.is_none() {
+        show_about();
+        return;
+    }
+    navigate_active_tab_to_url(browser, ABOUT_PAGE_URL.into());
 }
 
 pub(super) fn open_page_panel(browser: &Rc<RefCell<Browser>>) {
-    let (host, active_view) = {
-        let mut app = browser.borrow_mut();
-        let Some(host) = app.settings_host.clone() else {
-            drop(app);
+    let page = browser.borrow().panel_page.clone();
+    let target = match page.as_str() {
+        "privacy" => PRIVACY_PAGE_URL,
+        "downloads" => DOWNLOADS_PAGE_URL,
+        "history" => HISTORY_PAGE_URL,
+        "bookmarks" => BOOKMARKS_PAGE_URL,
+        "about" => ABOUT_PAGE_URL,
+        _ => SETTINGS_PAGE_URL,
+    };
+    if browser.borrow().settings_host.is_none() {
+        if page == "about" {
+            show_about();
+        } else {
             show_settings(browser);
-            return;
-        };
-        if app.settings_open {
-            return;
         }
-        app.settings_return_tab = app.active_id;
-        app.settings_open = true;
-        app.chrome_popup_open = false;
+        return;
+    }
+    navigate_active_tab_to_url(browser, target.into());
+}
+
+pub(super) fn sync_active_tab_surface(browser: &Rc<RefCell<Browser>>) {
+    let (active_url, route, host, active_view, address) = {
+        let mut app = browser.borrow_mut();
+        let active_tab = app
+            .active_id
+            .and_then(|id| app.tabs.iter().find(|tab| tab.id == id));
+        let active_url = active_tab
+            .map(|tab| tab.state.url.clone())
+            .unwrap_or_else(|| HOME_PAGE_URL.into());
+        let route = InternalRoute::parse(&active_url);
+        let is_shell = route.as_ref().is_some_and(InternalRoute::is_shell_rendered);
+        if is_shell {
+            app.settings_open = true;
+            app.panel_page = route
+                .as_ref()
+                .and_then(InternalRoute::panel_key)
+                .unwrap_or("not-found")
+                .into();
+            app.chrome_popup_open = false;
+        } else {
+            app.settings_open = false;
+        }
         let active_view = app
-            .tabs
-            .iter()
-            .find(|tab| Some(tab.id) == app.active_id)
+            .active_id
+            .and_then(|id| app.tabs.iter().find(|tab| tab.id == id))
             .and_then(|tab| tab.view.as_ref())
             .map(|view| view.webview().clone());
-        (host, active_view)
+        (
+            active_url,
+            route,
+            app.settings_host.clone(),
+            active_view,
+            app.address.clone(),
+        )
     };
-    if let Some(view) = active_view {
-        view.set_visible(false);
+
+    address.set_text(&active_url);
+    if route.as_ref().is_some_and(InternalRoute::is_shell_rendered) {
+        if let Some(view) = active_view {
+            view.set_visible(false);
+        }
+        if let Some(host) = host {
+            host.show_all();
+        }
+        browser.borrow().status.set_text(
+            route
+                .as_ref()
+                .map(InternalRoute::title)
+                .unwrap_or("Internal page"),
+        );
+    } else {
+        if let Some(host) = host {
+            host.hide();
+        }
+        if let Some(view) = active_view {
+            view.set_visible(true);
+        }
     }
-    host.show_all();
+    update_loading_overlay(browser);
     notify_shell(browser);
     focus_active_page(browser);
 }
 
 pub(super) fn close_settings(browser: &Rc<RefCell<Browser>>) {
-    let (host, return_tab, active_tab) = {
-        let mut app = browser.borrow_mut();
+    let (active_id, can_back) = {
+        let app = browser.borrow();
         if !app.settings_open {
             return;
         }
-        app.settings_open = false;
-        (
-            app.settings_host.clone(),
-            app.settings_return_tab.take(),
-            app.active_id,
-        )
+        let active_id = app.active_id;
+        let can_back = active_id
+            .and_then(|id| app.tabs.iter().find(|tab| tab.id == id))
+            .is_some_and(|tab| tab.history.can_go_back());
+        (active_id, can_back)
     };
-    if let Some(host) = host {
-        host.hide();
-    }
-    if let Some(view) = active_tab.and_then(|id| native_view_for_tab(browser, id)) {
-        view.set_visible(true);
-    }
-    if let Some(id) = return_tab.filter(|id| Some(*id) != active_tab) {
-        switch_tab(browser, id);
+    if let (Some(id), true) = (active_id, can_back) {
+        navigate_tab_back(browser, id);
     } else {
-        notify_shell(browser);
-        focus_active_page(browser);
+        navigate_active_tab_to_url(browser, HOME_PAGE_URL.into());
     }
 }
 
@@ -97,7 +154,7 @@ pub(super) fn update_loading_overlay(browser: &Rc<RefCell<Browser>>) {
 pub(super) fn mark_tab_loading(browser: &Rc<RefCell<Browser>>, id: u64) {
     let mut app = browser.borrow_mut();
     if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == id) {
-        if tab.state.url == lumen_browser::SETTINGS_PAGE_URL {
+        if is_shell_internal_url(&tab.state.url) {
             return;
         }
         tab.loading = true;

@@ -23,23 +23,32 @@ pub(super) fn network_enabled() -> bool {
 }
 
 pub(super) fn add_tab(browser: &Rc<RefCell<Browser>>, url: String) {
-    if url == lumen_browser::SETTINGS_PAGE_URL {
-        open_settings(browser);
-        return;
-    }
+    let parsed_route = InternalRoute::parse(&url);
+    let url = parsed_route
+        .as_ref()
+        .map(InternalRoute::canonical_url)
+        .unwrap_or(url);
     let (id, content, tab_bar) = {
         let mut app = browser.borrow_mut();
         let id = app.next_id;
         app.next_id += 1;
+        if is_lumen_url(&url) && !is_shell_internal_url(&url) {
+            app.pending_trusted_internal_url = Some(url.clone());
+        }
         (id, app.content.clone(), app.tab_bar.clone())
     };
     let view = build_view(browser, id, &url, &content);
     let _ = view.set_visible(false);
-    let tab_button = gtk::Button::with_label(if url == lumen_browser::SETTINGS_PAGE_URL {
-        "Settings"
-    } else {
-        "New tab"
-    });
+    let initial_title = parsed_route
+        .as_ref()
+        .map(|route| route.title().to_string())
+        .unwrap_or_else(|| format!("Tab {}", id));
+    let tab_button = gtk::Button::with_label(
+        parsed_route
+            .as_ref()
+            .map(InternalRoute::title)
+            .unwrap_or("New tab"),
+    );
     tab_button.style_context().add_class("lumen-tab");
     tab_button.set_size_request(120, -1);
     let close_button = gtk::Button::with_label("×");
@@ -56,11 +65,7 @@ pub(super) fn add_tab(browser: &Rc<RefCell<Browser>>, url: String) {
     tab_bar.show_all();
     let state = TabState {
         id,
-        title: if url == lumen_browser::SETTINGS_PAGE_URL {
-            "Settings".into()
-        } else {
-            format!("Tab {}", id)
-        },
+        title: initial_title,
         url: url.clone(),
         scroll_y: 0,
         form_state: String::new(),
@@ -75,14 +80,16 @@ pub(super) fn add_tab(browser: &Rc<RefCell<Browser>>, url: String) {
             app.session.tabs[0].url = url.clone();
             app.session.tabs[0].title = state.title.clone();
         } else {
-            app.session.add_tab(url.clone());
+            let idx = app.session.add_tab(url.clone());
+            app.session.tabs[idx].title = state.title.clone();
         }
         app.tabs.push(Tab {
             id,
             state,
+            history: TabHistory::new(url.clone()),
             favicon_data_url: None,
-            loading: url != lumen_browser::SETTINGS_PAGE_URL,
-            load_progress: 0.06,
+            loading: !is_shell_internal_url(&url),
+            load_progress: if is_shell_internal_url(&url) { 1.0 } else { 0.06 },
             view: Some(view),
             tab_button: tab_button.clone(),
             tab_container: tab_button_box.clone(),
@@ -116,9 +123,11 @@ pub(super) fn add_metadata_tab(browser: &Rc<RefCell<Browser>>, mut state: TabSta
         let mut app = browser.borrow_mut();
         app.next_id = app.next_id.max(id.saturating_add(1));
         app.tab_bar.pack_start(&tab_container, false, false, 0);
+        let initial_url = state.url.clone();
         app.tabs.push(Tab {
             id,
             state,
+            history: TabHistory::new(initial_url),
             favicon_data_url: None,
             loading: false,
             load_progress: 0.0,
@@ -135,17 +144,6 @@ pub(super) fn add_metadata_tab(browser: &Rc<RefCell<Browser>>, mut state: TabSta
 }
 
 pub(super) fn switch_tab(browser: &Rc<RefCell<Browser>>, id: u64) {
-    if browser.borrow().settings_open {
-        let host = {
-            let mut app = browser.borrow_mut();
-            app.settings_open = false;
-            app.settings_return_tab = None;
-            app.settings_host.clone()
-        };
-        if let Some(host) = host {
-            host.hide();
-        }
-    }
     let close_find_bar = {
         let app = browser.borrow();
         app.active_id != Some(id)
@@ -166,21 +164,27 @@ pub(super) fn switch_tab(browser: &Rc<RefCell<Browser>>, id: u64) {
         .unwrap_or(false);
     if needs_materialization {
         let (url, content) = {
-            let app = browser.borrow();
-            let tab = app
+            let mut app = browser.borrow_mut();
+            let url = app
                 .tabs
                 .iter()
                 .find(|tab| tab.id == id)
-                .expect("tab exists");
-            (tab.state.url.clone(), app.content.clone())
+                .expect("tab exists")
+                .state
+                .url
+                .clone();
+            if is_lumen_url(&url) && !is_shell_internal_url(&url) {
+                app.pending_trusted_internal_url = Some(url.clone());
+            }
+            (url, app.content.clone())
         };
         let view = build_view(browser, id, &url, &content);
         let mut app = browser.borrow_mut();
         if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == id) {
             tab.view = Some(view);
             tab.state.residency = TabResidency::Live;
-            tab.loading = url != lumen_browser::SETTINGS_PAGE_URL;
-            tab.load_progress = 0.06;
+            tab.loading = !is_shell_internal_url(&url);
+            tab.load_progress = if is_shell_internal_url(&url) { 1.0 } else { 0.06 };
         }
         if let Some(tab) = app.session.tabs.iter_mut().find(|tab| tab.id == id) {
             tab.residency = TabResidency::Live;
@@ -230,9 +234,10 @@ pub(super) fn switch_tab(browser: &Rc<RefCell<Browser>>, id: u64) {
             app.hovered_link.clone(),
         )
     };
+    let active_is_shell = is_shell_internal_url(&active_url);
     for (active, view, button) in tabs {
         if let Some(view) = view {
-            view.set_visible(active);
+            view.set_visible(active && !active_is_shell);
             if active {
                 view.set_zoom_level(active_zoom);
             }
@@ -248,8 +253,7 @@ pub(super) fn switch_tab(browser: &Rc<RefCell<Browser>>, id: u64) {
     if let Some(link) = link_preview {
         link.hide();
     }
-    update_loading_overlay(browser);
-    notify_shell(browser);
+    sync_active_tab_surface(browser);
     if close_find_bar {
         focus_active_page(browser);
     }
@@ -321,9 +325,6 @@ pub(super) fn discard_tab(browser: &Rc<RefCell<Browser>>, id: u64, message: &str
     notify_shell(browser);
 }
 pub(super) fn close_tab(browser: &Rc<RefCell<Browser>>, id: u64) {
-    if browser.borrow().settings_open {
-        close_settings(browser);
-    }
     let mut app = browser.borrow_mut();
     if app.tabs.len() == 1 {
         app.status.set_text("Cannot close the final tab");

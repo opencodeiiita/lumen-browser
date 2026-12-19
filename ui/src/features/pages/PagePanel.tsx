@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Database, Download, ExternalLink, Folder, Grid2X2, List, Loader2, Lock, Shield, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Compass, Database, Download, ExternalLink, Folder, Grid2X2, Info, List, Loader2, Lock, Settings, Shield, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
+import { CANONICAL_INTERNAL_ROUTES, LUMEN_HOME_URL, LUMEN_PRIVACY_URL, LUMEN_SETTINGS_URL, parseLumenRoute } from '../../internalRoutes';
 import { dataRangeOptions } from '../settings/settingsData';
 import { EmptyState } from './EmptyState';
 import { InternalPageShell, pageMeta } from './InternalPageShell';
@@ -17,9 +18,12 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
   const [clearOpen, setClearOpen] = useState(false);
   const bookmarkFile = useRef<HTMLInputElement>(null);
   useEffect(() => setDownloadDirectory(state.downloadsDirectory ?? ''), [state.downloadsDirectory]);
-  const page = state.panelPage ?? 'downloads';
+  const activeTab = state.tabs.find((tab) => tab.active) ?? state.tabs[0];
+  const parsedActive = activeTab ? parseLumenRoute(activeTab.url) : null;
+  const page = parsedActive && parsedActive.shellRendered ? parsedActive.page : (state.panelPage ?? 'downloads');
   const meta = pageMeta[page];
   const openUrl = (url: string) => bridge.dispatch({ type: 'createTab', url });
+  const navigateRoute = (url: string) => bridge.dispatch({ type: 'navigate', url });
   const exportBookmarks = () => {
     const blob = new Blob([JSON.stringify(state.bookmarks ?? [], null, 2)], { type: 'application/json' });
     const link = document.createElement('a');
@@ -341,15 +345,124 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
     );
   };
 
+  const renderAboutPage = (query: string) => {
+    const needle = query.toLowerCase();
+    const routes = CANONICAL_INTERNAL_ROUTES.filter((route) => !needle || `${route.title} ${route.url} ${route.description}`.toLowerCase().includes(needle));
+    return (
+      <div className="about-page">
+        <div className="stat-grid">
+          <div className="stat-card stat-card--accent">
+            <span className="stat-card__icon"><Icon as={Info} size="md" /></span>
+            <div><small>Version</small><strong>Lumen {state.version ?? '0.0.5'}</strong></div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card__icon"><Icon as={Lock} size="md" /></span>
+            <div><small>Renderer sandbox</small><strong>{state.engine.sandbox ? 'Enabled' : 'Unavailable'}</strong></div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card__icon"><Icon as={ShieldCheck} size="md" /></span>
+            <div><small>Tracking protection</small><strong>{state.protectionEnabled ? 'Active' : 'Paused'}</strong></div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card__icon"><Icon as={Database} size="md" /></span>
+            <div><small>Open tabs</small><strong>{state.tabs.length}</strong></div>
+          </div>
+        </div>
+        <SettingCard title="Browser architecture" description="Internal pages live on dedicated lumen:// routes and remain isolated from remote websites.">
+          <SettingsRow label="Trusted internal routes" description="Only browser-owned navigation handles lumen:// URLs. Remote sites cannot invoke shell commands or read browser state.">
+            <Button variant="secondary" onClick={() => navigateRoute(LUMEN_PRIVACY_URL)}>Privacy &amp; Security</Button>
+          </SettingsRow>
+          <SettingsRow label="Quick navigation" description="Jump straight back to Home or customize Lumen in Settings.">
+            <Button variant="secondary" onClick={() => navigateRoute(LUMEN_HOME_URL)}><Icon as={Compass} size="sm" /> Home</Button>
+            <Button variant="primary" onClick={() => navigateRoute(LUMEN_SETTINGS_URL)}><Icon as={Settings} size="sm" /> Settings</Button>
+          </SettingsRow>
+        </SettingCard>
+        <SettingCard title="Internal routes" description="Enter any of these canonical addresses directly in the address bar.">
+          <div className="route-directory">
+            {routes.map((route) => (
+              <button
+                key={route.url}
+                type="button"
+                className="route-directory__item"
+                onClick={() => navigateRoute(route.url)}
+              >
+                <div className="route-directory__text">
+                  <strong>{route.title}</strong>
+                  <small>{route.description}</small>
+                </div>
+                <code>{route.url}</code>
+              </button>
+            ))}
+            {!routes.length ? <p className="inline-empty">No internal routes match that search.</p> : null}
+          </div>
+        </SettingCard>
+      </div>
+    );
+  };
+
+  const renderNotFoundPage = () => {
+    const requestedUrl = activeTab?.url || 'lumen://';
+    return (
+      <div className="not-found-page">
+        <section className="not-found-hero" aria-labelledby="not-found-heading">
+          <span className="not-found-badge">
+            <Icon as={AlertCircle} size="sm" />
+            <span>404 · Internal route not found</span>
+          </span>
+          <h2 id="not-found-heading">We couldn&apos;t find that Lumen page</h2>
+          <p>
+            <code>{requestedUrl}</code> is not a recognized internal route. Lumen kept this request local and did not send it to a search engine or remote server.
+          </p>
+          <div className="not-found-actions">
+            <Button variant="primary" onClick={() => navigateRoute(LUMEN_HOME_URL)}>
+              <Icon as={Compass} size="sm" /> Go to Home
+            </Button>
+            <Button variant="secondary" onClick={() => navigateRoute(LUMEN_SETTINGS_URL)}>
+              <Icon as={Settings} size="sm" /> Open Settings
+            </Button>
+          </div>
+        </section>
+        <SettingCard title="Available internal routes" description="Select any built-in page below or enter its address directly.">
+          <div className="route-directory">
+            {CANONICAL_INTERNAL_ROUTES.map((route) => (
+              <button
+                key={route.url}
+                type="button"
+                className="route-directory__item"
+                onClick={() => navigateRoute(route.url)}
+              >
+                <div className="route-directory__text">
+                  <strong>{route.title}</strong>
+                  <small>{route.description}</small>
+                </div>
+                <code>{route.url}</code>
+              </button>
+            ))}
+          </div>
+        </SettingCard>
+      </div>
+    );
+  };
+
   return (
-    <InternalPageShell key={page} state={state} bridge={bridge} page={page} title={meta.title} description={meta.description}>
+    <InternalPageShell
+      key={page}
+      state={state}
+      bridge={bridge}
+      page={page}
+      title={meta.title}
+      description={meta.description}
+      hideSearch={page === 'not-found'}
+    >
       {(query) => {
         switch (page) {
           case 'downloads': return renderDownloads(query);
           case 'history': return renderHistory(query);
           case 'bookmarks': return renderBookmarks(query);
           case 'privacy': return renderPrivacyPage(query);
-          default: return renderDownloads(query);
+          case 'about': return renderAboutPage(query);
+          case 'not-found': return renderNotFoundPage();
+          default: return renderNotFoundPage();
         }
       }}
     </InternalPageShell>

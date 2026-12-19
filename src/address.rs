@@ -1,15 +1,12 @@
-use crate::{DEFAULT_SEARCH_PROVIDER, HOME_PAGE_URL, SETTINGS_PAGE_URL};
+use crate::{DEFAULT_SEARCH_PROVIDER, InternalRoute};
 
 pub fn normalize_address(input: &str, search_provider: &str) -> Result<String, String> {
     let input = input.trim();
     if input.is_empty() {
         return Err("Enter a web address or search terms".into());
     }
-    if input == HOME_PAGE_URL || input == "lumen://home/" {
-        return Ok(HOME_PAGE_URL.to_string());
-    }
-    if input == SETTINGS_PAGE_URL || input == "lumen://settings/" {
-        return Ok(SETTINGS_PAGE_URL.to_string());
+    if let Some(route) = InternalRoute::parse(input) {
+        return Ok(route.canonical_url());
     }
 
     // URL schemes are case-insensitive. Normalize only the scheme so the

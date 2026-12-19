@@ -44,14 +44,20 @@ use instrumentation::{
 use library_pages::{show_bookmarks, show_history};
 use lifecycle::open_private_window;
 use lumen_browser::{
-    assign_tab_group, choose_lru_victim, incomplete_download_error, normalize_address,
-    read_then_release, save_data_atomic, Bookmark, ClosedTabEntry, HistoryEntry, NamedSession,
-    PersistentData, Preferences, SessionState, SitePermission, TabResidency, TabState,
+    assign_tab_group, can_page_navigate_to, choose_lru_victim, incomplete_download_error,
+    is_lumen_url, is_shell_internal_url, normalize_address, read_then_release, save_data_atomic,
+    Bookmark, ClosedTabEntry, HistoryEntry, InternalRoute, NamedSession, PersistentData,
+    Preferences, SessionState, SitePermission, TabHistory, TabResidency, TabState, ABOUT_PAGE_URL,
+    BOOKMARKS_PAGE_URL, DOWNLOADS_PAGE_URL, HISTORY_PAGE_URL, HOME_PAGE_URL, PRIVACY_PAGE_URL,
+    SETTINGS_PAGE_URL,
 };
 use native_chrome::{
     apply_native_widget_theme, icon_button, install_chrome_css, toolbar_height, trace_shell_pointer,
 };
-use navigation::{allowed_navigation, fixture_url, navigate_from_address, zoom_for_url};
+use navigation::{
+    allowed_navigation, fixture_url, navigate_active_tab_to_url, navigate_from_address,
+    navigate_tab_back, navigate_tab_forward, reload_tab, zoom_for_url,
+};
 use persistence::{data_path, load_data, persist_session};
 use privacy::{
     active_site_from_browser, clear_browsing_data, install_controlled_privacy_filter,
@@ -68,8 +74,8 @@ use shell_bridge::{
     toggle_window_fullscreen,
 };
 use shell_panel::{
-    broadcast_shell_state, close_settings, mark_tab_loading, notify_shell, open_page_panel,
-    open_settings, update_loading_overlay,
+    broadcast_shell_state, close_settings, mark_tab_loading, notify_shell, open_about,
+    open_page_panel, open_settings, sync_active_tab_surface, update_loading_overlay,
 };
 use shell_state::shell_state;
 use std::{
@@ -106,6 +112,7 @@ use wry::{NewWindowResponse, WebView, WebViewBuilder, WebViewBuilderExtUnix, Web
 struct Tab {
     id: u64,
     state: TabState,
+    history: TabHistory,
     favicon_data_url: Option<String>,
     loading: bool,
     load_progress: f64,
@@ -142,7 +149,7 @@ struct Browser {
     hovered_link: Option<gtk::Label>,
     settings_open: bool,
     panel_page: String,
-    settings_return_tab: Option<u64>,
+    pending_trusted_internal_url: Option<String>,
     chrome_focused: bool,
     chrome_popup_open: bool,
     sidebar_hovered: bool,

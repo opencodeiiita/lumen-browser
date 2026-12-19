@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import {
+  AlertCircle,
   AudioLines,
   Bookmark,
+  Clock,
   Compass,
   Download,
   Ellipsis,
   Globe,
-  History,
   Info,
   LoaderCircle,
   Settings,
-  Shield,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import type { BrowserBridge, BrowserTab } from '../../types';
+import { parseLumenRoute } from '../../internalRoutes';
 import { activeTabJustBecameInactive } from '../../tabMenuState';
 import { isTabLoading } from './chromeState';
 import { Button, Icon, IconButton, MenuItem, Popover, TextField } from '../../ui';
@@ -25,14 +27,19 @@ function faviconSeed(host: string): number {
 
 function TabFavicon({ tab, loading }: { tab: BrowserTab; loading: boolean }) {
   if (loading) return <Icon as={LoaderCircle} size="xs" className="tab-loading-icon" />;
-  const url = tab.url.toLowerCase();
-  if (url.startsWith('lumen://settings')) return <Icon as={Settings} size="xs" />;
-  if (url.startsWith('lumen://bookmarks')) return <Icon as={Bookmark} size="xs" />;
-  if (url.startsWith('lumen://history')) return <Icon as={History} size="xs" />;
-  if (url.startsWith('lumen://downloads')) return <Icon as={Download} size="xs" />;
-  if (url.startsWith('lumen://privacy')) return <Icon as={Shield} size="xs" />;
-  if (url.startsWith('lumen://about')) return <Icon as={Info} size="xs" />;
-  if (url.startsWith('lumen://home') || url.startsWith('lumen://notes')) return <Icon as={Compass} size="xs" />;
+  const internal = parseLumenRoute(tab.url);
+  if (internal) {
+    switch (internal.page) {
+      case 'home': return <Icon as={Compass} size="xs" />;
+      case 'settings': return <Icon as={Settings} size="xs" />;
+      case 'privacy': return <Icon as={ShieldCheck} size="xs" />;
+      case 'downloads': return <Icon as={Download} size="xs" />;
+      case 'history': return <Icon as={Clock} size="xs" />;
+      case 'bookmarks': return <Icon as={Bookmark} size="xs" />;
+      case 'about': return <Icon as={Info} size="xs" />;
+      case 'not-found': return <Icon as={AlertCircle} size="xs" />;
+    }
+  }
   if (tab.faviconDataUrl) return <img src={tab.faviconDataUrl} alt="" />;
   let host = '';
   try { host = new URL(tab.url).hostname.replace(/^www\./, ''); } catch { /* local page */ }

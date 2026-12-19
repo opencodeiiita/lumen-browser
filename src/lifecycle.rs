@@ -88,11 +88,10 @@ pub(super) fn run() -> wry::Result<()> {
     if cli_url.is_none() && !data.preferences.restore_tabs {
         data.session = SessionState::new(lumen_browser::HOME_PAGE_URL);
     }
-    // Older releases persisted Settings as a tab. Restore those entries as Home.
     for tab in &mut data.session.tabs {
-        if tab.url == lumen_browser::SETTINGS_PAGE_URL {
-            tab.url = lumen_browser::HOME_PAGE_URL.into();
-            tab.title = "Home".into();
+        if let Some(route) = InternalRoute::parse(&tab.url) {
+            tab.url = route.canonical_url();
+            tab.title = route.title().into();
         }
     }
     let session = data.session;
@@ -144,7 +143,7 @@ pub(super) fn run() -> wry::Result<()> {
         hovered_link: None,
         settings_open: false,
         panel_page: "settings".into(),
-        settings_return_tab: None,
+        pending_trusted_internal_url: None,
         chrome_focused: false,
         chrome_popup_open: false,
         sidebar_hovered: false,
@@ -289,7 +288,7 @@ pub(super) fn run() -> wry::Result<()> {
     if let Some(link) = hovered_link {
         link.hide();
     }
-    update_loading_overlay(&browser);
+    sync_active_tab_surface(&browser);
     if let Some(find) = find_ui {
         find.host.hide();
     }
@@ -451,25 +450,22 @@ fn wire_chrome(
     let app = Rc::clone(browser);
     back.connect_clicked(move |_| {
         let active = app.borrow().active_id;
-        if let Some(view) = active.and_then(|id| native_view_for_tab(&app, id)) {
-            view.go_back();
+        if let Some(id) = active {
+            navigate_tab_back(&app, id);
         }
     });
     let app = Rc::clone(browser);
     forward.connect_clicked(move |_| {
         let active = app.borrow().active_id;
-        if let Some(view) = active.and_then(|id| native_view_for_tab(&app, id)) {
-            view.go_forward();
+        if let Some(id) = active {
+            navigate_tab_forward(&app, id);
         }
     });
     let app = Rc::clone(browser);
     reload.connect_clicked(move |_| {
         let active = app.borrow().active_id;
         if let Some(id) = active {
-            mark_tab_loading(&app, id);
-            if let Some(view) = native_view_for_tab(&app, id) {
-                view.reload();
-            }
+            reload_tab(&app, id);
         }
     });
     let app = Rc::clone(browser);

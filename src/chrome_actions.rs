@@ -34,7 +34,8 @@ pub(super) fn show_main_menu(browser: &Rc<RefCell<Browser>>, _anchor: &gtk::Butt
     private.connect_activate(|_| open_private_window());
     let app = Rc::clone(browser);
     settings.connect_activate(move |_| open_settings(&app));
-    about.connect_activate(|_| show_about());
+    let app = Rc::clone(browser);
+    about.connect_activate(move |_| open_about(&app));
     let app = Rc::clone(browser);
     search_tabs.connect_activate(move |_| open_tab_search(&app));
     let app = Rc::clone(browser);
@@ -96,10 +97,7 @@ pub(super) fn handle_shortcut(
         ("r", false) => {
             let active_id = { browser.borrow().active_id };
             if let Some(id) = active_id {
-                mark_tab_loading(browser, id);
-                if let Some(view) = native_view_for_tab(browser, id) {
-                    view.reload();
-                }
+                reload_tab(browser, id);
             }
         }
         ("d", false) => toggle_bookmark(browser),

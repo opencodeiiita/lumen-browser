@@ -153,25 +153,18 @@ pub(super) fn apply_browser_gesture(browser: &Rc<RefCell<Browser>>, direction: &
     let active = browser.borrow().active_id;
     match action.as_str() {
         "back" => {
-            if let Some(id) = active.and_then(|id| native_view_for_tab(browser, id).map(|_| id)) {
-                if let Some(view) = native_view_for_tab(browser, id) {
-                    view.go_back();
-                }
+            if let Some(id) = active {
+                navigate_tab_back(browser, id);
             }
         }
         "forward" => {
-            if let Some(id) = active.and_then(|id| native_view_for_tab(browser, id).map(|_| id)) {
-                if let Some(view) = native_view_for_tab(browser, id) {
-                    view.go_forward();
-                }
+            if let Some(id) = active {
+                navigate_tab_forward(browser, id);
             }
         }
         "reload" => {
             if let Some(id) = active {
-                mark_tab_loading(browser, id);
-                if let Some(view) = native_view_for_tab(browser, id) {
-                    view.reload();
-                }
+                reload_tab(browser, id);
             }
         }
         "newTab" => add_tab(browser, new_tab_url(browser)),

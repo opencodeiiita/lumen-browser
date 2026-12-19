@@ -10,12 +10,17 @@ describe('address entry submission', () => {
     expect(addressSubmission('   ')).toBeNull();
   });
 
-  test('mock mode follows the same address, domain, search, and unsupported-scheme rules', () => {
+  test('mock mode follows the same address, domain, search, lumen route, and unsupported-scheme rules', () => {
     expect(normalizeMockAddress('docs.rs')).toBe('https://docs.rs');
     expect(normalizeMockAddress('Rust ownership')).toBe('https://duckduckgo.com/?q=Rust+ownership');
     expect(normalizeMockAddress('Rust ownership', 'https://www.google.com/search?q={query}')).toBe('https://www.google.com/search?q=Rust+ownership');
+    expect(normalizeMockAddress('lumen://settings')).toBe('lumen://settings');
+    expect(normalizeMockAddress('LUMEN://History/')).toBe('lumen://history');
+    expect(normalizeMockAddress('lumen://does-not-exist')).toBe('lumen://does-not-exist');
     expect(looksLikeSearchQuery('Rust ownership')).toBe(true);
     expect(looksLikeSearchQuery('docs.rs')).toBe(false);
+    expect(looksLikeSearchQuery('lumen://about')).toBe(false);
+    expect(looksLikeSearchQuery('lumen://unknown-page')).toBe(false);
     expect(normalizeMockAddress('javascript:alert(1)')).toBeNull();
   });
 });

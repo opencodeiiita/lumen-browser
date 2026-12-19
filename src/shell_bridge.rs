@@ -95,22 +95,9 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
         bridge::BrowserCommand::TogglePinned { id } => toggle_tab_pinned(browser, id),
         bridge::BrowserCommand::SetTabGroup { id, name } => set_tab_group(browser, id, name),
         bridge::BrowserCommand::ActivateTab { id } => switch_tab(browser, id),
-        bridge::BrowserCommand::Reload { id } => {
-            mark_tab_loading(browser, id);
-            if let Some(view) = native_view_for_tab(browser, id) {
-                view.reload();
-            }
-        }
-        bridge::BrowserCommand::Back { id } => {
-            if let Some(view) = native_view_for_tab(browser, id) {
-                view.go_back();
-            }
-        }
-        bridge::BrowserCommand::Forward { id } => {
-            if let Some(view) = native_view_for_tab(browser, id) {
-                view.go_forward();
-            }
-        }
+        bridge::BrowserCommand::Reload { id } => reload_tab(browser, id),
+        bridge::BrowserCommand::Back { id } => navigate_tab_back(browser, id),
+        bridge::BrowserCommand::Forward { id } => navigate_tab_forward(browser, id),
         bridge::BrowserCommand::Stop { id } => {
             if let Some(view) = native_view_for_tab(browser, id) {
                 view.stop_loading();
@@ -128,6 +115,7 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
         bridge::BrowserCommand::OpenPrivacy => show_privacy(browser),
         bridge::BrowserCommand::OpenHistory => show_history(browser),
         bridge::BrowserCommand::OpenBookmarks => show_bookmarks(browser),
+        bridge::BrowserCommand::OpenAbout => open_about(browser),
         bridge::BrowserCommand::RestoreClosedTab => reopen_closed_tab(browser),
         bridge::BrowserCommand::SetSitePermission {
             site,
@@ -276,6 +264,9 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
                         ("Settings", 2),
                         ("Privacy & Security", 3),
                         ("Downloads", 4),
+                        ("History", 5),
+                        ("Bookmarks", 6),
+                        ("About Lumen", 7),
                     ] {
                         let button = gtk::Button::with_label(label);
                         let app = Rc::downgrade(browser);
@@ -291,7 +282,10 @@ pub(super) fn apply_shell_command(browser: &Rc<RefCell<Browser>>, command: bridg
                                     1 => open_tab_search(&app),
                                     2 => open_settings(&app),
                                     3 => show_privacy(&app),
-                                    _ => show_downloads(&app),
+                                    4 => show_downloads(&app),
+                                    5 => show_history(&app),
+                                    6 => show_bookmarks(&app),
+                                    _ => open_about(&app),
                                 }
                                 notify_shell(&app);
                             }
