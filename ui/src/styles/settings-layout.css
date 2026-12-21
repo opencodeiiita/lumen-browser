@@ -139,13 +139,18 @@
 }
 
 .setting-card {
-  overflow: hidden;
+  overflow: visible;
   background: var(--glass);
   border: 1px solid var(--border-hairline);
   border-radius: 16px;
   box-shadow: 0 1px 0 color-mix(in srgb, white 4%, transparent) inset;
   backdrop-filter: blur(var(--blur-strength, 16px));
   -webkit-backdrop-filter: blur(var(--blur-strength, 16px));
+}
+
+.setting-card:focus-within {
+  position: relative;
+  z-index: 3;
 }
 
 .setting-card__head {
@@ -172,6 +177,11 @@
 
 .setting-card__body .ui-settings-row {
   padding: 12px 0;
+}
+
+.setting-card__body .ui-settings-row:focus-within {
+  position: relative;
+  z-index: 2;
 }
 
 .setting-card__body .ui-settings-row:first-of-type {

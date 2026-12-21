@@ -326,7 +326,7 @@
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 560px) {
   .settings-content {
     width: calc(100% - 24px);
     padding: var(--space-4) 0 var(--space-6);

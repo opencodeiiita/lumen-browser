@@ -7,6 +7,10 @@
   .sidebar,
   .sidebar *,
   .toolbar *,
+  .internal-page,
+  .internal-page *,
+  .ui-modal,
+  .ui-modal *,
   .omnibox::after {
     transition: none !important;
     animation: none !important;
@@ -20,6 +24,10 @@
 .reduce-motion .sidebar,
 .reduce-motion .sidebar *,
 .reduce-motion .toolbar *,
+.reduce-motion .internal-page,
+.reduce-motion .internal-page *,
+.reduce-motion .ui-modal,
+.reduce-motion .ui-modal *,
 .reduce-motion .omnibox::after {
   transition: none !important;
   animation: none !important;

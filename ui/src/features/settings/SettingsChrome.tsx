@@ -5,7 +5,7 @@ import type { BrowserBridge, BrowserState } from '../../types';
 import { DEFAULT_SEARCH_PROVIDER } from '../../addressSubmission';
 import { shellClasses, shellStyle } from '../browser/shellStyle';
 import { SearchEngineIcon, searchEngines } from '../browser/SearchEngineIcon';
-import { Button, ColorPicker, Icon, IconButton, Picker, SegmentedControl, SettingsRow, Stepper, Switch, TextField } from '../../ui';
+import { Button, ColorPicker, Icon, IconButton, Modal, Picker, SegmentedControl, SettingsRow, Stepper, Switch, TextField } from '../../ui';
 import { builtInWallpapers, dataRangeOptions, densityOptions, homeDisplayOptions, keyboardShortcutRows, layoutOptions, settingsSearchEntries, settingsSections, sideOptions, startupOptions, textSizeOptions, textSizeSteps, themeOptions, type SettingsSectionId } from './settingsData';
 import { SettingCard, SettingsPreview, ShortcutRecorder, TextSizeStepper } from './SettingsComponents';
 import { InternalPageShell, PageTabs, pageMeta } from '../pages/InternalPageShell';
@@ -20,6 +20,7 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
   const [shortcutSearch, setShortcutSearch] = useState('');
   const [sessionName, setSessionName] = useState('');
   const [dataRange, setDataRange] = useState<'hour' | 'day' | 'week' | 'month' | 'all'>('all');
+  const [clearDataOpen, setClearDataOpen] = useState(false);
   const settingsFile = useRef<HTMLInputElement>(null);
   const currentProvider = state.searchProvider ?? DEFAULT_SEARCH_PROVIDER;
   const isPresetProvider = searchEngines.some((engine) => engine.url === currentProvider);
@@ -418,12 +419,30 @@ export function SettingsChrome({ state, bridge }: { state: BrowserState; bridge:
       <SettingCard title="Data" description="Clear history, cookies, site storage and cached files.">
         <SettingsRow label="Clear browsing data">
           <Picker label="Time range" value={dataRange} options={dataRangeOptions} onChange={setDataRange} />
-          <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'clearBrowsingData', range: dataRange })}>Clear data</Button>
+          <Button variant="secondary" onClick={() => setClearDataOpen(true)}>Clear data</Button>
         </SettingsRow>
         <SettingsRow label="Site data" description="Inspect and clear stored data for websites.">
           <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'openSiteData' })}>Inspect site data</Button>
         </SettingsRow>
       </SettingCard>
+      {clearDataOpen ? (
+        <Modal label="Confirm clearing browsing data" onClose={() => setClearDataOpen(false)} width={460}>
+          <div className="ui-modal__header">
+            <div>
+              <span className="ui-modal__eyebrow">Privacy &amp; Security</span>
+              <h2 className="ui-modal__title">Clear browsing data</h2>
+              <p className="ui-modal__description">
+                Removes browsing history, cookies, site storage, and cached files for the selected time range. Bookmarks and saved settings are kept. This cannot be undone.
+              </p>
+            </div>
+          </div>
+          <Picker label="Time range" value={dataRange} options={dataRangeOptions} onChange={setDataRange} />
+          <div className="modal-actions">
+            <Button variant="ghost" onClick={() => setClearDataOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={() => { bridge.dispatch({ type: 'clearBrowsingData', range: dataRange }); setClearDataOpen(false); }}>Clear browsing data</Button>
+          </div>
+        </Modal>
+      ) : null}
     </>
   );
 
