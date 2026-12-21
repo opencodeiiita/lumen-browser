@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Database, Download, ExternalLink, Folder, Grid2X2, List, Loader2, Lock, Shield, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Bookmark, CheckCircle2, Clock, Compass, Database, Download, ExternalLink, Folder, Grid2X2, Info, List, Loader2, Lock, Settings, Shield, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
+import { CANONICAL_LUMEN_ROUTES } from '../../internalRoutes';
 import { dataRangeOptions } from '../settings/settingsData';
 import { EmptyState } from './EmptyState';
 import { InternalPageShell, pageMeta } from './InternalPageShell';
 import { Button, Icon, IconButton, Modal, Picker, SegmentedControl, SettingsRow, Switch, TextField } from '../../ui';
 import { SettingCard } from '../settings/SettingsComponents';
 
-export function PagePanel({ state, bridge }: { state: BrowserState; bridge: BrowserBridge }) {
+export function PagePanel({ state, bridge, routePage }: { state: BrowserState; bridge: BrowserBridge; routePage?: NonNullable<BrowserState['panelPage']> }) {
   const [dataRange, setDataRange] = useState<'hour' | 'day' | 'week' | 'month' | 'all'>('all');
   const [downloadDirectory, setDownloadDirectory] = useState(state.downloadsDirectory ?? '');
   const [downloadFilter, setDownloadFilter] = useState<'all' | 'active' | 'complete' | 'failed'>('all');
@@ -17,7 +18,7 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
   const [clearOpen, setClearOpen] = useState(false);
   const bookmarkFile = useRef<HTMLInputElement>(null);
   useEffect(() => setDownloadDirectory(state.downloadsDirectory ?? ''), [state.downloadsDirectory]);
-  const page = state.panelPage ?? 'downloads';
+  const page = routePage ?? state.panelPage ?? 'downloads';
   const meta = pageMeta[page];
   const openUrl = (url: string) => bridge.dispatch({ type: 'createTab', url });
   const exportBookmarks = () => {
@@ -341,6 +342,56 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
     );
   };
 
+  const renderAbout = (query: string) => {
+    const needle = query.toLowerCase();
+    const routes = ([
+      ['Home', CANONICAL_LUMEN_ROUTES.home, 'Start page and quick navigation'],
+      ['Settings', CANONICAL_LUMEN_ROUTES.settings, 'Appearance, layout, privacy and shortcuts'],
+      ['Privacy & Security', CANONICAL_LUMEN_ROUTES.privacy, 'Protection, site permissions and browsing data'],
+      ['Downloads', CANONICAL_LUMEN_ROUTES.downloads, 'Active and completed file transfers'],
+      ['History', CANONICAL_LUMEN_ROUTES.history, 'Visited pages grouped by day'],
+      ['Bookmarks', CANONICAL_LUMEN_ROUTES.bookmarks, 'Saved pages and import/export'],
+      ['About', CANONICAL_LUMEN_ROUTES.about, 'Browser version and internal route reference'],
+    ] as const).filter(([label, route, desc]) => !needle || `${label} ${route} ${desc}`.toLowerCase().includes(needle));
+    return (
+      <div className="privacy-page">
+        <SettingCard title="Lumen Browser" description="Browser-owned internal pages use canonical lumen:// routes.">
+          <SettingsRow label="Version" description="Shell UI release">
+            <span>0.0.5</span>
+          </SettingsRow>
+          <SettingsRow label="Sandboxed renderer" description="Web content isolation status">
+            <span>{state.engine.sandbox ? 'Active' : 'Unavailable'}</span>
+          </SettingsRow>
+        </SettingCard>
+        <SettingCard title="Internal routes" description="Open any built-in page directly from the address bar.">
+          {routes.map(([label, route, desc]) => (
+            <SettingsRow key={route} label={label} description={desc}>
+              <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'navigate', url: route })}>{route}</Button>
+            </SettingsRow>
+          ))}
+        </SettingCard>
+      </div>
+    );
+  };
+
+  const renderNotFound = () => {
+    const activeUrl = state.tabs.find((tab) => tab.active)?.url ?? 'lumen://not-found';
+    return (
+      <div className="privacy-page" role="alert">
+        <SettingCard title="Unknown internal route" description={`The address ${activeUrl} is not a registered Lumen page.`}>
+          <SettingsRow label="Safe fallback" description="Unknown lumen:// addresses never fall through to a web search.">
+            <Button variant="primary" onClick={() => bridge.dispatch({ type: 'navigate', url: CANONICAL_LUMEN_ROUTES.home })}>
+              <Icon as={Compass} size="sm" /> Go to Home
+            </Button>
+            <Button variant="secondary" onClick={() => bridge.dispatch({ type: 'navigate', url: CANONICAL_LUMEN_ROUTES.settings })}>
+              <Icon as={Settings} size="sm" /> Open Settings
+            </Button>
+          </SettingsRow>
+        </SettingCard>
+      </div>
+    );
+  };
+
   return (
     <InternalPageShell key={page} state={state} bridge={bridge} page={page} title={meta.title} description={meta.description}>
       {(query) => {
@@ -349,6 +400,8 @@ export function PagePanel({ state, bridge }: { state: BrowserState; bridge: Brow
           case 'history': return renderHistory(query);
           case 'bookmarks': return renderBookmarks(query);
           case 'privacy': return renderPrivacyPage(query);
+          case 'about': return renderAbout(query);
+          case 'not-found': return renderNotFound();
           default: return renderDownloads(query);
         }
       }}

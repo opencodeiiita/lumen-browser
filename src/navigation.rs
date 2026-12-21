@@ -12,8 +12,21 @@ pub(super) fn navigate_from_address(browser: &Rc<RefCell<Browser>>) {
             return;
         }
     };
-    if address == lumen_browser::SETTINGS_PAGE_URL {
-        open_settings(browser);
+    if let Some(panel) = lumen_browser::lumen_panel_page(&address) {
+        {
+            let mut app = browser.borrow_mut();
+            app.panel_page = panel.into();
+            if let Some(active_id) = app.active_id {
+                if let Some(tab) = app.tabs.iter_mut().find(|tab| tab.id == active_id) {
+                    tab.state.url = address.clone();
+                }
+                if let Some(tab) = app.session.tabs.iter_mut().find(|tab| tab.id == active_id) {
+                    tab.url = address.clone();
+                }
+            }
+            app.address.set_text(&address);
+        }
+        open_page_panel(browser);
         return;
     }
     if !allowed_navigation(&address) {
@@ -35,11 +48,7 @@ pub(super) fn navigate_from_address(browser: &Rc<RefCell<Browser>>) {
     focus_active_page(browser);
 }
 pub(super) fn allowed_navigation(url: &str) -> bool {
-    if url == lumen_browser::HOME_PAGE_URL
-        || url == "lumen://home/"
-        || url == lumen_browser::SETTINGS_PAGE_URL
-        || url == "lumen://settings/"
-    {
+    if lumen_browser::normalize_lumen_route(url).is_some() {
         return true;
     }
     if url.starts_with("file://") {
@@ -73,6 +82,12 @@ mod tests {
     fn navigation_keeps_internal_pages_and_only_fixture_files_allowed() {
         assert!(allowed_navigation(lumen_browser::HOME_PAGE_URL));
         assert!(allowed_navigation(lumen_browser::SETTINGS_PAGE_URL));
+        assert!(allowed_navigation(lumen_browser::PRIVACY_PAGE_URL));
+        assert!(allowed_navigation(lumen_browser::DOWNLOADS_PAGE_URL));
+        assert!(allowed_navigation(lumen_browser::HISTORY_PAGE_URL));
+        assert!(allowed_navigation(lumen_browser::BOOKMARKS_PAGE_URL));
+        assert!(allowed_navigation(lumen_browser::ABOUT_PAGE_URL));
+        assert!(allowed_navigation("lumen://unknown"));
         assert!(allowed_navigation(&fixture_url("page-a.html")));
         assert!(!allowed_navigation("file:///etc/passwd"));
         assert!(!allowed_navigation("ftp://example.com/file"));

@@ -1,15 +1,12 @@
-use crate::{DEFAULT_SEARCH_PROVIDER, HOME_PAGE_URL, SETTINGS_PAGE_URL};
+use crate::{normalize_lumen_route, DEFAULT_SEARCH_PROVIDER};
 
 pub fn normalize_address(input: &str, search_provider: &str) -> Result<String, String> {
     let input = input.trim();
     if input.is_empty() {
         return Err("Enter a web address or search terms".into());
     }
-    if input == HOME_PAGE_URL || input == "lumen://home/" {
-        return Ok(HOME_PAGE_URL.to_string());
-    }
-    if input == SETTINGS_PAGE_URL || input == "lumen://settings/" {
-        return Ok(SETTINGS_PAGE_URL.to_string());
+    if let Some(lumen_route) = normalize_lumen_route(input) {
+        return Ok(lumen_route);
     }
 
     // URL schemes are case-insensitive. Normalize only the scheme so the
@@ -74,6 +71,27 @@ mod tests {
             ("https://example.com", "https://example.com"),
         ] {
             assert_eq!(normalize_address(input, SEARCH).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn lumen_routes_normalize_and_unknown_routes_do_not_fall_back_to_search() {
+        for (input, expected) in [
+            ("lumen://home", "lumen://home"),
+            ("LUMEN://Home/", "lumen://home"),
+            ("lumen://settings/", "lumen://settings"),
+            ("lumen://privacy", "lumen://privacy"),
+            ("LUMEN://Privacy/", "lumen://privacy"),
+            ("lumen://downloads", "lumen://downloads"),
+            ("lumen://history", "lumen://history"),
+            ("lumen://bookmarks", "lumen://bookmarks"),
+            ("lumen://about", "lumen://about"),
+            ("lumen://unknown", "lumen://unknown"),
+            ("lumen://foo/bar/", "lumen://foo/bar"),
+        ] {
+            let normalized = normalize_address(input, SEARCH).unwrap();
+            assert_eq!(normalized, expected);
+            assert!(!normalized.starts_with("https://search/"));
         }
     }
 

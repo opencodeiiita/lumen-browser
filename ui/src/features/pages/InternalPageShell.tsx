@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Bookmark, Clock, Download, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
+import { Bookmark, Clock, Download, Info, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { shellClasses, shellStyle } from '../browser/shellStyle';
 import { Icon, IconButton, TextField } from '../../ui';
 
 const browserPages = [
-  ['settings', 'Settings', 'openSettings', Settings],
-  ['downloads', 'Downloads', 'openDownloads', Download],
-  ['privacy', 'Privacy & Security', 'openPrivacy', ShieldCheck],
-  ['history', 'History', 'openHistory', Clock],
-  ['bookmarks', 'Bookmarks', 'openBookmarks', Bookmark],
+  ['settings', 'Settings', 'lumen://settings', Settings],
+  ['downloads', 'Downloads', 'lumen://downloads', Download],
+  ['privacy', 'Privacy & Security', 'lumen://privacy', ShieldCheck],
+  ['history', 'History', 'lumen://history', Clock],
+  ['bookmarks', 'Bookmarks', 'lumen://bookmarks', Bookmark],
+  ['about', 'About', 'lumen://about', Info],
 ] as const;
 
 export const pageMeta: Record<NonNullable<BrowserState['panelPage']>, { title: string; description: string }> = {
@@ -19,19 +20,21 @@ export const pageMeta: Record<NonNullable<BrowserState['panelPage']>, { title: s
   privacy: { title: 'Privacy & Security', description: 'Protection, permissions and the data sites leave behind.' },
   history: { title: 'History', description: 'Everything you have visited, grouped by day.' },
   bookmarks: { title: 'Bookmarks', description: 'Saved pages, organised by site.' },
+  about: { title: 'About Lumen', description: 'Version details, engine status and canonical internal routes.' },
+  'not-found': { title: 'Page not found', description: 'This internal lumen:// route does not exist.' },
 };
 
 
 export function PageTabs({ page, bridge }: { page: NonNullable<BrowserState['panelPage']>; bridge: BrowserBridge }) {
   return (
     <nav className="internal-tabs" aria-label="Browser pages">
-      {browserPages.map(([id, label, type, PageIcon]) => (
+      {browserPages.map(([id, label, route, PageIcon]) => (
         <button
           key={id}
           type="button"
           className="internal-tab"
           aria-current={id === page ? 'page' : undefined}
-          onClick={() => bridge.dispatch({ type })}
+          onClick={() => bridge.dispatch({ type: 'navigate', url: route })}
         >
           <Icon as={PageIcon} size="sm" />
           <span>{label}</span>

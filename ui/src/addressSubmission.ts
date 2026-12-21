@@ -1,4 +1,5 @@
 import type { BrowserCommand } from './types';
+import { normalizeLumenRoute } from './internalRoutes';
 
 /** Preserve typed input for the native address normalizer and policy checks. */
 export function addressSubmission(value: string): BrowserCommand | null {
@@ -21,6 +22,8 @@ export function looksLikeSearchQuery(value: string): boolean {
 export function normalizeMockAddress(value: string, searchProvider = DEFAULT_SEARCH_PROVIDER): string | null {
   const input = value.trim();
   if (!input) return null;
+  const lumenRoute = normalizeLumenRoute(input);
+  if (lumenRoute) return lumenRoute;
   if (/^https?:\/\//i.test(input) || /^file:\/\//i.test(input)) return input;
   if (input.includes('://') || /^(javascript|data):/i.test(input)) return null;
   if (!/\s/.test(input) && (input === 'localhost' || input.startsWith('localhost:') || input.includes('.'))) {

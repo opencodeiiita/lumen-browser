@@ -1,5 +1,6 @@
 import type { BrowserBridge, BrowserCommand, BrowserState } from './types';
 import { normalizeMockAddress } from './addressSubmission';
+import { internalRouteForPage, internalRouteTitle, resolveInternalRoute } from './internalRoutes';
 
 const seed: BrowserState = {
   tabs: [
@@ -26,15 +27,87 @@ const seed: BrowserState = {
 export class MockBridge implements BrowserBridge {
   private state = structuredClone(seed);
   private listeners = new Set<(state: BrowserState) => void>();
+  private navHistory: { tabId: string; url: string }[] = [
+    { tabId: 'docs', url: 'https://github.com' },
+    { tabId: 'docs', url: 'https://docs.rs' },
+  ];
+  private navIndex = 1;
+
+  private syncNavFlags() {
+    this.state.canBack = this.navIndex > 0;
+    this.state.canForward = this.navIndex < this.navHistory.length - 1;
+  }
+
+  private pushHistory(tabId: string, url: string) {
+    const current = this.navHistory[this.navIndex];
+    if (current && current.tabId === tabId && current.url === url) {
+      this.syncNavFlags();
+      return;
+    }
+    this.navHistory = [...this.navHistory.slice(0, this.navIndex + 1), { tabId, url }];
+    this.navIndex = this.navHistory.length - 1;
+    this.syncNavFlags();
+  }
+
+  private applyTabUrl(tabId: string, url: string, preserveTitle = false) {
+    const tab = this.state.tabs.find((candidate) => candidate.id === tabId);
+    if (!tab) return;
+    const urlChanged = tab.url !== url;
+    this.state.tabs = this.state.tabs.map((candidate) => ({ ...candidate, active: candidate.id === tabId }));
+    const activeTab = this.state.tabs.find((candidate) => candidate.id === tabId)!;
+    activeTab.url = url;
+    const internal = resolveInternalRoute(url);
+    if (internal) {
+      activeTab.host = url.replace(/^lumen:\/\//, '');
+      if (!preserveTitle || urlChanged) activeTab.title = internalRouteTitle(url);
+      if (internal === 'home') {
+        this.state.settingsOpen = false;
+      } else {
+        this.state.panelPage = internal;
+      }
+    } else {
+      try {
+        activeTab.host = new URL(url).host || url;
+      } catch {
+        activeTab.host = url;
+      }
+      if (!preserveTitle || urlChanged) activeTab.title = activeTab.host;
+      this.state.settingsOpen = false;
+    }
+    this.syncNavFlags();
+  }
+
+  private navigateTab(tabId: string, url: string) {
+    this.pushHistory(tabId, url);
+    this.applyTabUrl(tabId, url);
+  }
   async getState() { return structuredClone(this.state); }
   subscribe(listener: (state: BrowserState) => void) { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   async dispatch(command: BrowserCommand) {
     const active = this.state.tabs.find((tab) => tab.active);
     switch (command.type) {
-      case 'activateTab': this.state.tabs = this.state.tabs.map((tab) => ({ ...tab, active: tab.id === command.id })); break;
+      case 'activateTab': {
+        const nextActive = this.state.tabs.find((tab) => tab.id === command.id);
+        if (nextActive) {
+          this.pushHistory(nextActive.id, nextActive.url);
+          this.applyTabUrl(nextActive.id, nextActive.url, true);
+        }
+        break;
+      }
       case 'closeTab': {
-        if (this.state.tabs.length > 1) this.state.tabs = this.state.tabs.filter((tab) => tab.id !== command.id);
-        if (!this.state.tabs.some((tab) => tab.active)) this.state.tabs[0].active = true;
+        if (this.state.tabs.length > 1) {
+          this.state.tabs = this.state.tabs.filter((tab) => tab.id !== command.id);
+          const beforeCurrent = this.navHistory.slice(0, this.navIndex + 1).filter((entry) => entry.tabId === command.id).length;
+          this.navHistory = this.navHistory.filter((entry) => entry.tabId !== command.id);
+          this.navIndex = Math.max(0, Math.min(this.navHistory.length - 1, this.navIndex - beforeCurrent));
+        }
+        if (!this.state.tabs.some((tab) => tab.active)) {
+          const fallback = this.state.tabs[0];
+          this.pushHistory(fallback.id, fallback.url);
+          this.applyTabUrl(fallback.id, fallback.url, true);
+        } else {
+          this.syncNavFlags();
+        }
         break;
       }
       case 'togglePinned': {
@@ -48,13 +121,32 @@ export class MockBridge implements BrowserBridge {
         break;
       }
       case 'createTab': {
-        const id = `tab-${Date.now()}`; this.state.tabs = this.state.tabs.map((tab) => ({ ...tab, active: false }));
-        this.state.tabs.push({ id, title: 'New tab', host: 'duckduckgo.com', url: command.url ?? 'https://duckduckgo.com', workspaceId: this.state.activeWorkspaceId, active: true }); break;
+        const id = `tab-${Date.now()}`;
+        const url = normalizeMockAddress(command.url ?? 'lumen://home', this.state.searchProvider) ?? 'lumen://home';
+        this.state.tabs = this.state.tabs.map((tab) => ({ ...tab, active: false }));
+        this.state.tabs.push({ id, title: 'New tab', host: 'home', url, workspaceId: this.state.activeWorkspaceId, active: true });
+        this.pushHistory(id, url);
+        this.applyTabUrl(id, url);
+        break;
       }
-      case 'navigate': if (active) { const url = normalizeMockAddress(command.url, this.state.searchProvider); if (url) { active.url = url; active.host = new URL(url).host || url; active.title = active.host; } } break;
+      case 'navigate': if (active) { const url = normalizeMockAddress(command.url, this.state.searchProvider); if (url) this.navigateTab(active.id, url); } break;
       case 'reload': if (active) active.loading = true; window.setTimeout(() => { if (active) active.loading = false; this.emit(); }, 400); break;
-      case 'back': this.state.canBack = false; break;
-      case 'forward': this.state.canForward = true; break;
+      case 'back': {
+        if (this.navIndex > 0) {
+          this.navIndex -= 1;
+          const entry = this.navHistory[this.navIndex];
+          this.applyTabUrl(entry.tabId, entry.url, true);
+        }
+        break;
+      }
+      case 'forward': {
+        if (this.navIndex < this.navHistory.length - 1) {
+          this.navIndex += 1;
+          const entry = this.navHistory[this.navIndex];
+          this.applyTabUrl(entry.tabId, entry.url, true);
+        }
+        break;
+      }
       case 'stop': this.state.isLoading = false; break;
       case 'setPreference': {
         const key = command.key as keyof BrowserState;
@@ -114,12 +206,12 @@ export class MockBridge implements BrowserBridge {
         break;
       }
       case 'toggleDevTools': break;
-      case 'openSettings': this.state.settingsOpen = true; this.state.panelPage = 'settings'; break;
-      case 'openDownloads': this.state.settingsOpen = true; this.state.panelPage = 'downloads'; break;
+      case 'openSettings': if (active) this.navigateTab(active.id, internalRouteForPage('settings')); else { this.state.settingsOpen = true; this.state.panelPage = 'settings'; } break;
+      case 'openDownloads': if (active) this.navigateTab(active.id, internalRouteForPage('downloads')); else { this.state.settingsOpen = true; this.state.panelPage = 'downloads'; } break;
       case 'openDownloadsFolder': break;
-      case 'openPrivacy': this.state.settingsOpen = true; this.state.panelPage = 'privacy'; break;
-      case 'openHistory': this.state.settingsOpen = true; this.state.panelPage = 'history'; break;
-      case 'openBookmarks': this.state.settingsOpen = true; this.state.panelPage = 'bookmarks'; break;
+      case 'openPrivacy': if (active) this.navigateTab(active.id, internalRouteForPage('privacy')); else { this.state.settingsOpen = true; this.state.panelPage = 'privacy'; } break;
+      case 'openHistory': if (active) this.navigateTab(active.id, internalRouteForPage('history')); else { this.state.settingsOpen = true; this.state.panelPage = 'history'; } break;
+      case 'openBookmarks': if (active) this.navigateTab(active.id, internalRouteForPage('bookmarks')); else { this.state.settingsOpen = true; this.state.panelPage = 'bookmarks'; } break;
       case 'restoreClosedTab': this.state.recentlyClosedCount = Math.max(0, (this.state.recentlyClosedCount ?? 1) - 1); break;
       case 'saveNamedSession': {
         const session = { name: command.name, tabs: this.state.tabs.map(({ title, url, pinned, group }) => ({ title, url, pinned: !!pinned, group })) };
@@ -151,7 +243,13 @@ export class MockBridge implements BrowserBridge {
         break;
       }
       case 'openSiteData': break;
-      case 'closeSettings': this.state.settingsOpen = false; break;
+      case 'closeSettings': {
+        this.state.settingsOpen = false;
+        if (active && resolveInternalRoute(active.url) && resolveInternalRoute(active.url) !== 'home') {
+          this.navigateTab(active.id, internalRouteForPage('home'));
+        }
+        break;
+      }
     }
     this.emit();
   }

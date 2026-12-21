@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bookmark, ChevronLeft, ChevronRight, Clock, Command, Download, Ellipsis, Globe, Lock, PanelLeftClose, PanelLeftOpen, Plus, RotateCw, Route, Search, Settings, ShieldCheck, X } from 'lucide-react';
 import type { BrowserBridge, BrowserState } from '../../types';
 import { addressSubmission, looksLikeSearchQuery } from '../../addressSubmission';
+import { resolveInternalRoute } from '../../internalRoutes';
 import { formatCommittedAddress, isTabLoading } from './chromeState';
 import { SearchEngineIcon } from './SearchEngineIcon';
 import { TabItem } from './TabItem';
@@ -77,6 +78,8 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
     ? <SettingsChrome state={state} bridge={bridge} />
     : <PagePanel state={state} bridge={bridge} />;
   const active = state.tabs.find((tab) => tab.active) ?? state.tabs[0];
+  const activeRoute = resolveInternalRoute(active.url);
+  const isInternalPanel = Boolean(activeRoute && activeRoute !== 'home');
   const loading = isTabLoading(active, state.isLoading);
   const visibleTabs = state.tabs.filter((tab) => tab.workspaceId === state.activeWorkspaceId);
   const submit = () => {
@@ -92,6 +95,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
       className={shellClasses(state, `browser-shell layout-${state.layout} sidebar-${state.sidebarSide}`)}
       style={shellStyle(state)}
     >
+      {!isInternalPanel ? (
       <aside className={`sidebar ${state.sidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="brand">
           <Icon as={Route} />
@@ -156,6 +160,7 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           </Button>
         </div>
       </aside>
+      ) : null}
       <main className="main-pane">
         <header className={`toolbar${loading ? ' is-loading' : ''}`}>
           <div className="window-controls" aria-label="Window controls">
@@ -220,16 +225,22 @@ export function BrowserShell({ bridge }: { bridge: BrowserBridge }) {
           </Popover>
         ) : null}
         <div className="viewport-frame">
-          <div className="page-ghost">
-            <div className="page-topline">
-              <span><Icon as={Lock} size="sm" />{active.host}</span>
-              <span>{state.engine.sandbox ? 'Sandboxed renderer' : 'Engine protection unavailable'}</span>
+          {activeRoute === 'settings' ? (
+            <SettingsChrome state={state} bridge={bridge} />
+          ) : activeRoute && activeRoute !== 'home' ? (
+            <PagePanel state={state} bridge={bridge} routePage={activeRoute} />
+          ) : (
+            <div className="page-ghost">
+              <div className="page-topline">
+                <span><Icon as={Lock} size="sm" />{active.host}</span>
+                <span>{state.engine.sandbox ? 'Sandboxed renderer' : 'Engine protection unavailable'}</span>
+              </div>
+              <h1>{active.title}</h1>
+              <p>WebKitGTK page viewport · {state.engine.memoryMiB ? `${state.engine.memoryMiB} MiB shell estimate` : 'memory unavailable'}</p>
+              <div className="page-line" />
+              <div className="page-line short" />
             </div>
-            <h1>{active.title}</h1>
-            <p>WebKitGTK page viewport · {state.engine.memoryMiB ? `${state.engine.memoryMiB} MiB shell estimate` : 'memory unavailable'}</p>
-            <div className="page-line" />
-            <div className="page-line short" />
-          </div>
+          )}
         </div>
         {state.downloads.length > 0 ? <DownloadsPill state={state} bridge={bridge} /> : null}
       </main>

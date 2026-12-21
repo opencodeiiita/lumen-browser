@@ -140,12 +140,15 @@
   margin-top: 10px;
 }
 
-.omnibox-popover {
+.ui-popover.omnibox-popover {
   position: absolute;
-  z-index: 4;
+  z-index: 9;
   top: 50px;
   right: 75px;
   left: 120px;
+  background: color-mix(in srgb, var(--bg-elevated) 76%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .omnibox-popover .ui-list-row {

@@ -1,6 +1,57 @@
 pub const DEFAULT_SEARCH_PROVIDER: &str = "https://duckduckgo.com/?q={query}";
 pub const HOME_PAGE_URL: &str = "lumen://home";
 pub const SETTINGS_PAGE_URL: &str = "lumen://settings";
+pub const PRIVACY_PAGE_URL: &str = "lumen://privacy";
+pub const DOWNLOADS_PAGE_URL: &str = "lumen://downloads";
+pub const HISTORY_PAGE_URL: &str = "lumen://history";
+pub const BOOKMARKS_PAGE_URL: &str = "lumen://bookmarks";
+pub const ABOUT_PAGE_URL: &str = "lumen://about";
+
+pub const CANONICAL_LUMEN_ROUTES: &[&str] = &[
+    HOME_PAGE_URL,
+    SETTINGS_PAGE_URL,
+    PRIVACY_PAGE_URL,
+    DOWNLOADS_PAGE_URL,
+    HISTORY_PAGE_URL,
+    BOOKMARKS_PAGE_URL,
+    ABOUT_PAGE_URL,
+];
+
+/// Normalizes a `lumen://` input string to its canonical lowercase route without trailing slashes.
+/// Returns `None` if `input` does not use the `lumen://` scheme.
+pub fn normalize_lumen_route(input: &str) -> Option<String> {
+    let trimmed = input.trim();
+    let (scheme, remainder) = trimmed.split_once("://")?;
+    if !scheme.eq_ignore_ascii_case("lumen") {
+        return None;
+    }
+    let path = remainder.trim_matches('/').to_ascii_lowercase();
+    if path.is_empty() {
+        return Some("lumen://not-found".to_string());
+    }
+    Some(format!("lumen://{path}"))
+}
+
+/// Returns `true` when `url` is one of the 7 canonical browser-owned `lumen://` routes.
+pub fn is_known_lumen_route(url: &str) -> bool {
+    CANONICAL_LUMEN_ROUTES.contains(&url)
+}
+
+/// Maps a normalized `lumen://` route to its panel page identifier, or `None` for `lumen://home`.
+/// Unknown `lumen://` routes map to `"not-found"`.
+pub fn lumen_panel_page(url: &str) -> Option<&'static str> {
+    match url {
+        HOME_PAGE_URL => None,
+        SETTINGS_PAGE_URL => Some("settings"),
+        PRIVACY_PAGE_URL => Some("privacy"),
+        DOWNLOADS_PAGE_URL => Some("downloads"),
+        HISTORY_PAGE_URL => Some("history"),
+        BOOKMARKS_PAGE_URL => Some("bookmarks"),
+        ABOUT_PAGE_URL => Some("about"),
+        _ if url.starts_with("lumen://") => Some("not-found"),
+        _ => None,
+    }
+}
 
 mod address;
 mod downloads;
